@@ -199,7 +199,7 @@ export function createDefaultRegistry(): CategoryRegistry {
     .register(
       buildTopMediaCategory(
         "top-messages",
-        "Top 10 Most Reacted Messages",
+        "Top 10 Messages",
         "The most-reacted text messages of the year (ties broken by oldest).",
         "text",
         10,
@@ -208,7 +208,7 @@ export function createDefaultRegistry(): CategoryRegistry {
     .register(
       buildTopMediaCategory(
         "top-pictures",
-        "Top 10 Most Reacted Pictures",
+        "Top 10 Pictures",
         "The most-reacted pictures and GIFs of the year (ties broken by oldest).",
         "picture",
         10,
@@ -217,7 +217,7 @@ export function createDefaultRegistry(): CategoryRegistry {
     .register(
       buildTopMediaCategory(
         "top-videos",
-        "Top 10 Most Reacted Videos",
+        "Top 10 Videos",
         "The most-reacted videos of the year (ties broken by oldest).",
         "video",
         10,

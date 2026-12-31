@@ -33,7 +33,7 @@ describe("storyEngine", () => {
   it("builds ranked-message slides in countdown order with a 2.5s intro slide", () => {
     const category: CategoryResult = {
       id: "top-messages",
-      title: "Top 10 Most Reacted Messages",
+      title: "Top 10 Messages",
       description: "Best text messages",
       kind: "ranked-messages",
       items: [
