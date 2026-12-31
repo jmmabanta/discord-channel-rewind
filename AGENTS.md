@@ -8,6 +8,27 @@
 - **Stack**: TypeScript monorepo (`pnpm` workspaces), Node.js 22 LTS, Vite + React 19, Vitest, ESLint, Prettier.
 - **Devcontainer**: All development, dependency installation, builds, linting, and tests run inside the Podman devcontainer (`.devcontainer/devcontainer.json`).
 
+### Quick Start (`./start.sh`)
+
+Use the root startup script to avoid typing full `devcontainer` commands:
+
+```bash
+# Start devcontainer, generate sample data if missing, and launch Vite (http://localhost:5173)
+./start.sh
+
+# Regenerate sample data and launch Vite
+./start.sh sample
+
+# Run live collector (requires DISCORD_BOT_TOKEN and DISCORD_CHANNEL_ID in .env)
+./start.sh collect
+
+# Run all Definition of Done checks (build, typecheck, lint, format:check, test)
+./start.sh check
+
+# Run any command inside the devcontainer
+./start.sh exec pnpm test
+```
+
 ### Exact Commands (Run Inside Devcontainer)
 
 Start or attach to the devcontainer from the host:
@@ -50,6 +71,7 @@ devcontainer exec --docker-path podman --workspace-folder . pnpm dev
 | Path                                                                                                               | Responsibility                                                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `.devcontainer/`                                                                                                   | Podman-compatible devcontainer definition and container tooling                                                                    |
+| `start.sh`                                                                                                         | Host convenience script wrapping Podman `devcontainer up`/`exec` for dev, sample, collect, check, and arbitrary commands           |
 | `packages/core/`                                                                                                   | Shared domain types (`RewindSnapshot`, `RewindMessage`), exclusive media classifier, tie-breaker, and pluggable `CategoryRegistry` |
 | `packages/collector/`                                                                                              | Official Discord REST API collector CLI, env config validation, snapshot writer, and winning media downloader                      |
 | `packages/web/`                                                                                                    | Static Vite + React slideshow website consuming `rewind.json` and downloaded media assets                                          |
