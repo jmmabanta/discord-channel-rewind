@@ -1,0 +1,12 @@
+{
+  "name": "discord-channel-rewind",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "runArgs": ["--userns=keep-id"],
+  "updateRemoteUserUID": false,
+  "remoteUser": "node",
+  "containerEnv": {
+    "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0"
+  },
+  "forwardPorts": [5173],
+  "postCreateCommand": "sudo corepack enable && corepack prepare pnpm@10 --activate && pnpm install"
+}
