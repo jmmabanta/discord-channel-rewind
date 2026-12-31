@@ -1,0 +1,82 @@
+export type MediaType = "text" | "picture" | "video";
+
+export interface MediaItem {
+  url: string;
+  localPath?: string;
+  contentType?: string;
+  filename?: string;
+  sizeBytes?: number;
+  width?: number;
+  height?: number;
+}
+
+export interface RewindMessage {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorAvatarUrl?: string;
+  authorIsBot: boolean;
+  content: string;
+  timestamp: string;
+  reactionCount: number;
+  mediaType: MediaType;
+  mediaItems: MediaItem[];
+  jumpUrl: string;
+}
+
+export interface RankedMessageItem {
+  rank: number;
+  message: RewindMessage;
+}
+
+export interface SenderSpotlightItem {
+  rank: number;
+  authorId: string;
+  authorName: string;
+  authorAvatarUrl?: string;
+  messageCount: number;
+  highlights: RewindMessage[];
+}
+
+export type CategoryResult =
+  | {
+      id: string;
+      title: string;
+      description: string;
+      kind: "ranked-messages";
+      items: RankedMessageItem[];
+    }
+  | {
+      id: string;
+      title: string;
+      description: string;
+      kind: "sender-spotlight";
+      items: SenderSpotlightItem[];
+    };
+
+export interface CategoryContext {
+  year: number;
+  timezone: string;
+  channelName: string;
+}
+
+export interface CategoryDefinition {
+  id: string;
+  title: string;
+  description: string;
+  compute(messages: readonly RewindMessage[], context: CategoryContext): CategoryResult;
+}
+
+export interface RewindSnapshot {
+  version: 1;
+  generatedAt: string;
+  channelName: string;
+  year: number;
+  timezone: string;
+  stats: {
+    totalMessages: number;
+    uniqueSenders: number;
+    totalReactions: number;
+  };
+  categories: CategoryResult[];
+}
