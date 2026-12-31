@@ -9,7 +9,7 @@ const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
 });
 
-function formatTimestamp(iso: string): string {
+export function formatTimestamp(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
     return iso;
@@ -26,14 +26,14 @@ function getInitials(name: string): string {
     .join("");
 }
 
-function getRankClass(rank: number): string {
+export function getRankClass(rank: number): string {
   if (rank === 1) return "rank-badge rank-gold";
   if (rank === 2) return "rank-badge rank-silver";
   if (rank === 3) return "rank-badge rank-bronze";
   return "rank-badge";
 }
 
-function isImageItem(item: MediaItem, mediaType: RewindMessage["mediaType"]): boolean {
+export function isImageItem(item: MediaItem, mediaType: RewindMessage["mediaType"]): boolean {
   if (item.contentType?.toLowerCase().startsWith("image/")) return true;
   if (mediaType === "picture") return true;
   return /\.(png|jpe?g|gif|webp|avif|bmp)(?:$|\?)/i.test(item.filename ?? item.url);
@@ -103,6 +103,7 @@ export function MessageCard({
           target="_blank"
           rel="noreferrer"
           title="Open original message in Discord"
+          data-story-interactive="true"
         >
           Jump ↗
         </a>
@@ -122,6 +123,7 @@ export function MessageCard({
                   href={src}
                   target="_blank"
                   rel="noreferrer"
+                  data-story-interactive="true"
                 >
                   <img
                     className="media-image"
@@ -142,6 +144,7 @@ export function MessageCard({
                     controls
                     preload="metadata"
                     src={item.localPath}
+                    data-story-interactive="true"
                   />
                 );
               }
