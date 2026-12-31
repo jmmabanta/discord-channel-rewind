@@ -203,4 +203,91 @@ describe("CategoryRegistry", () => {
       expect(highlight?.mediaItems).toEqual([photo1, video1, photo2]);
     }
   });
+
+  it("caps sender spotlight highlights at 5 messages per sender ordered by reactions then oldest", () => {
+    const messages: RewindMessage[] = [
+      makeMessage({
+        id: "m1",
+        authorId: "a",
+        authorName: "Alice",
+        reactionCount: 10,
+        timestamp: "2026-01-01T00:00:00.000Z",
+      }),
+      makeMessage({
+        id: "m2",
+        authorId: "a",
+        authorName: "Alice",
+        reactionCount: 50,
+        timestamp: "2026-01-02T00:00:00.000Z",
+      }),
+      makeMessage({
+        id: "m3",
+        authorId: "a",
+        authorName: "Alice",
+        reactionCount: 30,
+        timestamp: "2026-01-03T00:00:00.000Z",
+      }),
+      makeMessage({
+        id: "m4",
+        authorId: "a",
+        authorName: "Alice",
+        reactionCount: 30,
+        timestamp: "2026-01-01T12:00:00.000Z",
+      }),
+      makeMessage({
+        id: "m5",
+        authorId: "a",
+        authorName: "Alice",
+        reactionCount: 20,
+        timestamp: "2026-01-04T00:00:00.000Z",
+      }),
+      makeMessage({
+        id: "m6",
+        authorId: "a",
+        authorName: "Alice",
+        reactionCount: 5,
+        timestamp: "2026-01-05T00:00:00.000Z",
+      }),
+      makeMessage({
+        id: "m7",
+        authorId: "a",
+        authorName: "Alice",
+        reactionCount: 40,
+        timestamp: "2026-01-06T00:00:00.000Z",
+      }),
+    ];
+
+    const snapshot = buildRewindSnapshot(
+      messages,
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+
+    const topSenders = snapshot.categories.find((c) => c.id === "top-prolific-senders");
+    const bottomSenders = snapshot.categories.find((c) => c.id === "bottom-senders");
+
+    expect(topSenders?.kind).toBe("sender-spotlight");
+    if (topSenders?.kind === "sender-spotlight") {
+      expect(topSenders.items[0]?.highlights).toHaveLength(5);
+      expect(topSenders.items[0]?.highlights.map((h) => h.id)).toEqual([
+        "m2",
+        "m7",
+        "m4",
+        "m3",
+        "m5",
+      ]);
+    }
+
+    expect(bottomSenders?.kind).toBe("sender-spotlight");
+    if (bottomSenders?.kind === "sender-spotlight") {
+      expect(bottomSenders.items[0]?.highlights).toHaveLength(5);
+      expect(bottomSenders.items[0]?.highlights.map((h) => h.id)).toEqual([
+        "m2",
+        "m7",
+        "m4",
+        "m3",
+        "m5",
+      ]);
+    }
+  });
 });

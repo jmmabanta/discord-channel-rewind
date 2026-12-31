@@ -184,7 +184,7 @@ function buildSenderSpotlightCategory(
   description: string,
   order: "most" | "least",
   senderLimit = 3,
-  highlightsPerSender = 3,
+  highlightsPerSender = 5,
 ): CategoryDefinition {
   return {
     id,
@@ -279,20 +279,20 @@ export function createDefaultRegistry(): CategoryRegistry {
       buildSenderSpotlightCategory(
         "top-prolific-senders",
         "Top 3 Most Prolific Senders",
-        "The 3 most active members and their top 3 most-reacted messages.",
+        "The 3 most active members and their top 5 most-reacted messages.",
         "most",
         3,
-        3,
+        5,
       ),
     )
     .register(
       buildSenderSpotlightCategory(
         "bottom-senders",
         "Bottom 3 Message Senders",
-        "The 3 quietest active members (at least 1 post) and their top 3 messages.",
+        "The 3 quietest active members (at least 1 post) and their top 5 messages.",
         "least",
         3,
-        3,
+        5,
       ),
     );
 }
