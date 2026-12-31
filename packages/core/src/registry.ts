@@ -2,6 +2,7 @@ import type {
   CategoryContext,
   CategoryDefinition,
   CategoryResult,
+  MediaItem,
   MediaType,
   RewindMessage,
   RewindSnapshot,
@@ -23,6 +24,31 @@ export interface RawEmbedLike {
 
 const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|avi|mkv)(?:$|\?)/i;
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|avif|bmp)(?:$|\?)/i;
+
+export type MediaItemKind = "picture" | "video" | "other";
+
+export function classifyMediaItem(
+  item: Pick<MediaItem, "contentType" | "filename" | "url">,
+): MediaItemKind {
+  const contentType = item.contentType?.toLowerCase() ?? "";
+  if (
+    contentType.startsWith("video/") ||
+    VIDEO_EXT_RE.test(item.filename ?? "") ||
+    VIDEO_EXT_RE.test(item.url ?? "")
+  ) {
+    return "video";
+  }
+
+  if (
+    contentType.startsWith("image/") ||
+    IMAGE_EXT_RE.test(item.filename ?? "") ||
+    IMAGE_EXT_RE.test(item.url ?? "")
+  ) {
+    return "picture";
+  }
+
+  return "other";
+}
 
 /**
  * Exclusive primary media classification:
@@ -106,11 +132,37 @@ function buildTopMediaCategory(
     title,
     description,
     compute(messages) {
-      const filtered = messages
-        .filter((m) => m.mediaType === mediaType)
-        .filter((m) => (mediaType === "text" ? m.content.trim().length > 0 : true))
-        .sort(compareByReactionsThenOldest)
-        .slice(0, limit);
+      const projected: RewindMessage[] = [];
+
+      for (const message of messages) {
+        if (mediaType === "text") {
+          const hasMediaAttachment = message.mediaItems.some((item) => {
+            const kind = classifyMediaItem(item);
+            return kind === "picture" || kind === "video";
+          });
+          const isTextOnly =
+            message.mediaItems.length === 0 ? message.mediaType === "text" : !hasMediaAttachment;
+          if (isTextOnly && message.content.trim().length > 0) {
+            projected.push(message);
+          }
+          continue;
+        }
+
+        const matchingItems = message.mediaItems.filter(
+          (item) => classifyMediaItem(item) === mediaType,
+        );
+        if (matchingItems.length > 0) {
+          projected.push({
+            ...message,
+            mediaType,
+            mediaItems: matchingItems,
+          });
+        } else if (message.mediaItems.length === 0 && message.mediaType === mediaType) {
+          projected.push(message);
+        }
+      }
+
+      const filtered = projected.sort(compareByReactionsThenOldest).slice(0, limit);
 
       return {
         id,

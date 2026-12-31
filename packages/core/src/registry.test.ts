@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CategoryRegistry,
   buildRewindSnapshot,
+  classifyMediaItem,
   classifyMessageMedia,
   compareByReactionsThenOldest,
   createDefaultRegistry,
@@ -48,6 +49,22 @@ describe("classifyMessageMedia", () => {
 
   it("defaults to text when no image or video is present", () => {
     expect(classifyMessageMedia([], [])).toBe("text");
+  });
+});
+
+describe("classifyMediaItem", () => {
+  it("classifies video, picture, and other items by contentType, filename, or url", () => {
+    expect(classifyMediaItem({ url: "https://cdn.example/a", contentType: "video/mp4" })).toBe(
+      "video",
+    );
+    expect(classifyMediaItem({ url: "https://cdn.example/clip.webm" })).toBe("video");
+    expect(classifyMediaItem({ url: "https://cdn.example/a", contentType: "image/jpeg" })).toBe(
+      "picture",
+    );
+    expect(classifyMediaItem({ url: "https://cdn.example/x", filename: "photo.png" })).toBe(
+      "picture",
+    );
+    expect(classifyMediaItem({ url: "https://cdn.example/readme.txt" })).toBe("other");
   });
 });
 
@@ -110,5 +127,80 @@ describe("CategoryRegistry", () => {
       "top-prolific-senders",
       "bottom-senders",
     ]);
+  });
+
+  it("includes mixed photo+video posts in both top-pictures and top-videos with filtered mediaItems", () => {
+    const photo1 = {
+      url: "https://picsum.photos/seed/p1/800/600",
+      contentType: "image/jpeg",
+      filename: "p1.jpg",
+    };
+    const photo2 = {
+      url: "https://picsum.photos/seed/p2/800/600",
+      contentType: "image/jpeg",
+      filename: "p2.jpg",
+    };
+    const video1 = {
+      url: "https://assets.mixkit.co/videos/1164/1164-720.mp4",
+      contentType: "video/mp4",
+      filename: "v1.mp4",
+    };
+
+    const mixedMsg = makeMessage({
+      id: "mixed-1",
+      authorId: "a",
+      authorName: "Alice",
+      content: "Photos and a video from the trip!",
+      reactionCount: 25,
+      mediaType: "video",
+      mediaItems: [photo1, video1, photo2],
+    });
+    const textMsg = makeMessage({
+      id: "text-1",
+      authorId: "a",
+      authorName: "Alice",
+      content: "Just text",
+      reactionCount: 5,
+      mediaType: "text",
+      mediaItems: [],
+    });
+
+    const snapshot = buildRewindSnapshot(
+      [mixedMsg, textMsg],
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+
+    const topMessages = snapshot.categories.find((c) => c.id === "top-messages");
+    const topPictures = snapshot.categories.find((c) => c.id === "top-pictures");
+    const topVideos = snapshot.categories.find((c) => c.id === "top-videos");
+    const topSenders = snapshot.categories.find((c) => c.id === "top-prolific-senders");
+
+    expect(topMessages?.kind).toBe("ranked-messages");
+    if (topMessages?.kind === "ranked-messages") {
+      expect(topMessages.items.map((i) => i.message.id)).toEqual(["text-1"]);
+    }
+
+    expect(topPictures?.kind).toBe("ranked-messages");
+    if (topPictures?.kind === "ranked-messages") {
+      expect(topPictures.items).toHaveLength(1);
+      expect(topPictures.items[0]?.message.id).toBe("mixed-1");
+      expect(topPictures.items[0]?.message.mediaType).toBe("picture");
+      expect(topPictures.items[0]?.message.mediaItems).toEqual([photo1, photo2]);
+    }
+
+    expect(topVideos?.kind).toBe("ranked-messages");
+    if (topVideos?.kind === "ranked-messages") {
+      expect(topVideos.items).toHaveLength(1);
+      expect(topVideos.items[0]?.message.id).toBe("mixed-1");
+      expect(topVideos.items[0]?.message.mediaType).toBe("video");
+      expect(topVideos.items[0]?.message.mediaItems).toEqual([video1]);
+    }
+
+    expect(topSenders?.kind).toBe("sender-spotlight");
+    if (topSenders?.kind === "sender-spotlight") {
+      const highlight = topSenders.items[0]?.highlights.find((h) => h.id === "mixed-1");
+      expect(highlight?.mediaItems).toEqual([photo1, video1, photo2]);
+    }
   });
 });
