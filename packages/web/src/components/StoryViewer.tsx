@@ -12,6 +12,7 @@ import {
 import { computeAdaptiveDeltaMs, preloadSlideAssets } from "../story/slidePreloader";
 import { CategoryEndScreen } from "./CategoryEndScreen";
 import { StorySlideView } from "./StorySlideView";
+import { VolumeControl } from "./VolumeControl";
 
 interface StoryViewerProps {
   year: number;
@@ -468,37 +469,11 @@ export function StoryViewer({
               {isPaused ? "▶" : "⏸"}
             </button>
             {showVolumeControl && (
-              <div className="story-volume-control" data-story-interactive="true">
-                <button
-                  type="button"
-                  className="story-hud-btn story-volume-btn"
-                  onClick={toggleMute}
-                  aria-label={effectiveVolume === 0 ? "Unmute audio" : "Mute audio"}
-                  title={effectiveVolume === 0 ? "Unmute (M)" : "Mute (M)"}
-                  data-story-interactive="true"
-                >
-                  {effectiveVolume === 0 ? "🔇" : effectiveVolume < 0.5 ? "🔉" : "🔊"}
-                </button>
-                <div className="story-volume-slider-wrap">
-                  <input
-                    type="range"
-                    className="story-volume-slider"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={effectiveVolume}
-                    onChange={(event) => handleVolumeChange(Number(event.target.value))}
-                    aria-label="Volume"
-                    aria-valuetext={`${Math.round(effectiveVolume * 100)}%`}
-                    style={
-                      {
-                        "--volume-pct": `${Math.round(effectiveVolume * 100)}%`,
-                      } as React.CSSProperties
-                    }
-                    data-story-interactive="true"
-                  />
-                </div>
-              </div>
+              <VolumeControl
+                effectiveVolume={effectiveVolume}
+                onToggleMute={toggleMute}
+                onVolumeChange={handleVolumeChange}
+              />
             )}
             <button
               type="button"
