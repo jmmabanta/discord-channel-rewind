@@ -1054,9 +1054,15 @@ body,
 }
 
 .story-sender-highlights {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 1.1rem;
+}
+
+.story-sender-highlights > .message-card {
+  flex: 0 1 calc((100% - 2.2rem) / 3);
+  min-width: 260px;
 }
 
 /* ---------- End-of-Category Screen ---------- */
@@ -1408,6 +1414,12 @@ body,
 
 /* ---------- Responsive & Reduced Motion ---------- */
 
+@media (max-width: 1100px) {
+  .story-sender-highlights > .message-card {
+    flex: 0 1 calc((100% - 1.1rem) / 2);
+  }
+}
+
 @media (max-width: 900px) {
   .category-card {
     flex: 0 1 calc((100% - 1.15rem) / 2);
@@ -1479,8 +1491,9 @@ body,
     max-width: 94vw;
   }
 
-  .story-sender-highlights {
-    grid-template-columns: 1fr;
+  .story-sender-highlights > .message-card {
+    flex: 1 1 100%;
+    min-width: 0;
   }
 
   .story-bottom-overlay {
