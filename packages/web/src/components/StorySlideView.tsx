@@ -180,10 +180,6 @@ export function StorySlideView({
             {meta.icon}
           </span>
           <h2 className="story-intro-title">{slide.category.title}</h2>
-          <p className="story-intro-desc">{slide.category.description}</p>
-          {slide.itemCount > 1 && (
-            <span className="story-intro-pill">Counting down #{slide.itemCount} → #1</span>
-          )}
         </div>
       </div>
     );

@@ -11,7 +11,6 @@ export type StorySlide =
       id: string;
       category: CategoryResult;
       durationMs: number;
-      itemCount: number;
     }
   | {
       kind: "ranked-message";
@@ -86,7 +85,6 @@ export function buildCategorySlides(category: CategoryResult): StorySlide[] {
     id: `${category.id}:intro`,
     category,
     durationMs: INTRO_SLIDE_DURATION_MS,
-    itemCount: category.items.length,
   };
 
   if (category.items.length === 0) {
