@@ -30,7 +30,7 @@ describe("createSampleMessages", () => {
 
     const mixkitVideoRe = /^https:\/\/assets\.mixkit\.co\/videos\/\d+\/\d+-720\.mp4$/;
     const soundVideoRe =
-      /^https:\/\/commondatastorage\.googleapis\.com\/gtv-videos-bucket\/sample\/[A-Za-z0-9]+\.mp4$/;
+      /^https:\/\/(media\.w3\.org\/2010\/05\/(sintel|bunny)\/trailer\.mp4|vjs\.zencdn\.net\/v\/oceans\.mp4)$/;
     let soundVideoCount = 0;
 
     for (const msg of messages) {
@@ -100,11 +100,11 @@ describe("createSampleMessages", () => {
       expect(vidIds.has("4001")).toBe(true);
       expect(vidIds.has("4002")).toBe(true);
       expect(vidIds.has("4003")).toBe(true);
+      const soundVideoRe =
+        /^https:\/\/(media\.w3\.org\/2010\/05\/(sintel|bunny)\/trailer\.mp4|vjs\.zencdn\.net\/v\/oceans\.mp4)$/;
       const topVideoSoundCount = topVideos.items
         .flatMap((entry) => entry.message.mediaItems)
-        .filter((item) =>
-          item.url.startsWith("https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/"),
-        ).length;
+        .filter((item) => soundVideoRe.test(item.url)).length;
       expect(topVideoSoundCount).toBeGreaterThanOrEqual(4);
       for (const entry of topVideos.items) {
         expect(entry.message.mediaType).toBe("video");

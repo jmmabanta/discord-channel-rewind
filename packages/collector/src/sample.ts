@@ -85,9 +85,15 @@ function makeStockVideoItem(mixkitId: string, filename: string): MediaItem {
   };
 }
 
-function makeSoundVideoItem(sampleName: string, filename: string): MediaItem {
+const SOUND_VIDEO_URLS = {
+  sintel: "https://media.w3.org/2010/05/sintel/trailer.mp4",
+  bunny: "https://media.w3.org/2010/05/bunny/trailer.mp4",
+  oceans: "https://vjs.zencdn.net/v/oceans.mp4",
+} as const;
+
+function makeSoundVideoItem(key: keyof typeof SOUND_VIDEO_URLS, filename: string): MediaItem {
   return {
-    url: `https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/${sampleName}.mp4`,
+    url: SOUND_VIDEO_URLS[key],
     contentType: "video/mp4",
     filename,
   };
@@ -383,7 +389,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "👏", count: 4 },
       ],
       mediaType: "video",
-      mediaItems: [makeSoundVideoItem("ForBiggerMeltdowns", "coastal-waves.mp4")],
+      mediaItems: [makeSoundVideoItem("oceans", "coastal-waves.mp4")],
     }),
     makeSampleMessage({
       id: "3002",
@@ -439,8 +445,8 @@ export function createSampleMessages(year: number): RewindMessage[] {
       ],
       mediaType: "video",
       mediaItems: [
-        makeSoundVideoItem("ForBiggerEscapes", "downtown-soundcheck-1.mp4"),
-        makeSoundVideoItem("ForBiggerJoyrides", "downtown-soundcheck-2.mp4"),
+        makeSoundVideoItem("sintel", "downtown-soundcheck-1.mp4"),
+        makeSoundVideoItem("bunny", "downtown-soundcheck-2.mp4"),
       ],
     }),
     makeSampleMessage({
@@ -465,7 +471,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "✨", count: 4 },
       ],
       mediaType: "video",
-      mediaItems: [makeSoundVideoItem("ForBiggerBlazes", "keyboard-soundtest.mp4")],
+      mediaItems: [makeSoundVideoItem("sintel", "keyboard-soundtest.mp4")],
     }),
     makeSampleMessage({
       id: "3008",
@@ -519,7 +525,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       mediaItems: [
         makePicsumItem("rewind-summit-view-1", 900, 600, "summit-view-1.jpg"),
         makePicsumItem("rewind-summit-view-2", 900, 600, "summit-view-2.jpg"),
-        makeSoundVideoItem("ForBiggerBlazes", "summit-pan.mp4"),
+        makeSoundVideoItem("oceans", "summit-pan.mp4"),
       ],
     }),
     makeSampleMessage({
@@ -551,8 +557,8 @@ export function createSampleMessages(year: number): RewindMessage[] {
       mediaType: "video",
       mediaItems: [
         makePicsumItem("rewind-coastal-postcard", 900, 560, "coastal-postcard.jpg"),
-        makeSoundVideoItem("ForBiggerJoyrides", "coastal-drive-1.mp4"),
-        makeSoundVideoItem("ForBiggerEscapes", "coastal-drive-2.mp4"),
+        makeSoundVideoItem("bunny", "coastal-drive-1.mp4"),
+        makeSoundVideoItem("oceans", "coastal-drive-2.mp4"),
       ],
     }),
   ];

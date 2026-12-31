@@ -234,7 +234,7 @@ describe("storyEngine", () => {
       mediaType: "video",
       mediaItems: [
         {
-          url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+          url: "https://media.w3.org/2010/05/sintel/trailer.mp4",
           contentType: "video/mp4",
         },
       ],
