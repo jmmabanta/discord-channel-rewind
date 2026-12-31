@@ -1,0 +1,202 @@
+import { describe, expect, it } from "vitest";
+import type { CategoryResult, RewindMessage } from "@rewind/core";
+import {
+  buildCategorySlides,
+  computePictureDurationMs,
+  computeTextReadingDurationMs,
+  formatStoryHash,
+  getFirstPlayableCategoryIndex,
+  getNextPlayableCategoryIndex,
+  getPrevPlayableCategoryIndex,
+  hasPlayableLocalVideo,
+  INTRO_SLIDE_DURATION_MS,
+  parseStoryHash,
+} from "./storyEngine.js";
+
+function makeMessage(overrides: Partial<RewindMessage> = {}): RewindMessage {
+  return {
+    id: "m1",
+    authorId: "u1",
+    authorName: "Alice",
+    authorIsBot: false,
+    content: "Hello world",
+    timestamp: "2026-06-01T12:00:00.000Z",
+    reactionCount: 10,
+    mediaType: "text",
+    mediaItems: [],
+    jumpUrl: "https://discord.com/channels/1/2/m1",
+    ...overrides,
+  };
+}
+
+describe("storyEngine", () => {
+  it("builds ranked-message slides in countdown order with a 2.5s intro slide", () => {
+    const category: CategoryResult = {
+      id: "top-messages",
+      title: "Top 10 Most Reacted Messages",
+      description: "Best text messages",
+      kind: "ranked-messages",
+      items: [
+        { rank: 1, message: makeMessage({ id: "m1", content: "First place" }) },
+        { rank: 2, message: makeMessage({ id: "m2", content: "Second place" }) },
+        { rank: 3, message: makeMessage({ id: "m3", content: "Third place" }) },
+      ],
+    };
+
+    const slides = buildCategorySlides(category);
+    expect(slides).toHaveLength(4);
+    expect(slides[0]?.kind).toBe("category-intro");
+    expect(slides[0]?.durationMs).toBe(INTRO_SLIDE_DURATION_MS);
+
+    const ranks = slides
+      .slice(1)
+      .map((slide) => (slide.kind === "ranked-message" ? slide.item.rank : -1));
+    expect(ranks).toEqual([3, 2, 1]);
+  });
+
+  it("builds sender-spotlight slides in countdown order", () => {
+    const category: CategoryResult = {
+      id: "top-prolific-senders",
+      title: "Top 3 Most Prolific Senders",
+      description: "Most active members",
+      kind: "sender-spotlight",
+      items: [
+        {
+          rank: 1,
+          authorId: "u1",
+          authorName: "Alice",
+          messageCount: 100,
+          highlights: [makeMessage({ id: "m1" })],
+        },
+        {
+          rank: 2,
+          authorId: "u2",
+          authorName: "Bob",
+          messageCount: 80,
+          highlights: [makeMessage({ id: "m2" })],
+        },
+      ],
+    };
+
+    const slides = buildCategorySlides(category);
+    expect(slides).toHaveLength(3);
+    expect(slides[0]?.kind).toBe("category-intro");
+    const ranks = slides
+      .slice(1)
+      .map((slide) => (slide.kind === "sender-spotlight" ? slide.item.rank : -1));
+    expect(ranks).toEqual([2, 1]);
+  });
+
+  it("handles empty categories with intro and empty-category slides", () => {
+    const category: CategoryResult = {
+      id: "top-videos",
+      title: "Top Videos",
+      description: "No videos",
+      kind: "ranked-messages",
+      items: [],
+    };
+
+    const slides = buildCategorySlides(category);
+    expect(slides).toHaveLength(2);
+    expect(slides[0]?.kind).toBe("category-intro");
+    expect(slides[1]?.kind).toBe("empty-category");
+  });
+
+  it("clamps dynamic text reading duration between 5s and 10s", () => {
+    expect(computeTextReadingDurationMs("")).toBe(5000);
+    expect(computeTextReadingDurationMs("short message")).toBeGreaterThan(5000);
+    expect(computeTextReadingDurationMs("short message")).toBeLessThan(6000);
+
+    const longText = Array.from({ length: 100 }, () => "word").join(" ");
+    expect(computeTextReadingDurationMs(longText)).toBe(10000);
+  });
+
+  it("computes picture duration with caption bump only above 25 words", () => {
+    expect(computePictureDurationMs("")).toBe(6000);
+    expect(computePictureDurationMs("A quick photo caption")).toBe(6000);
+
+    const longCaption = Array.from({ length: 80 }, () => "word").join(" ");
+    expect(computePictureDurationMs(longCaption)).toBe(8000);
+  });
+
+  it("detects playable local video only when localPath is present", () => {
+    const localVideo = makeMessage({
+      mediaType: "video",
+      mediaItems: [{ url: "https://cdn.example/v.mp4", localPath: "./media/v.mp4" }],
+    });
+    const placeholderVideo = makeMessage({
+      mediaType: "video",
+      mediaItems: [{ url: "https://cdn.example/v.mp4" }],
+    });
+    const pictureMsg = makeMessage({
+      mediaType: "picture",
+      mediaItems: [{ url: "https://cdn.example/p.png", localPath: "./media/p.png" }],
+    });
+
+    expect(hasPlayableLocalVideo(localVideo)).toBe(true);
+    expect(hasPlayableLocalVideo(placeholderVideo)).toBe(false);
+    expect(hasPlayableLocalVideo(pictureMsg)).toBe(false);
+  });
+
+  it("parses and formats URL hashes", () => {
+    const categories: CategoryResult[] = [
+      {
+        id: "top-messages",
+        title: "Top Messages",
+        description: "",
+        kind: "ranked-messages",
+        items: [],
+      },
+      {
+        id: "top-pictures",
+        title: "Top Pictures",
+        description: "",
+        kind: "ranked-messages",
+        items: [],
+      },
+    ];
+
+    expect(parseStoryHash("", categories)).toEqual({ view: "picker" });
+    expect(parseStoryHash("#", categories)).toEqual({ view: "picker" });
+    expect(parseStoryHash("#play-all", categories)).toEqual({ view: "story", mode: "play-all" });
+    expect(parseStoryHash("#/top-pictures", categories)).toEqual({
+      view: "story",
+      mode: "single",
+      categoryId: "top-pictures",
+    });
+    expect(parseStoryHash("#unknown-id", categories)).toEqual({ view: "picker" });
+
+    expect(formatStoryHash({ view: "picker" })).toBe("");
+    expect(formatStoryHash({ view: "story", mode: "play-all" })).toBe("#play-all");
+    expect(formatStoryHash({ view: "story", mode: "single", categoryId: "top-pictures" })).toBe(
+      "#top-pictures",
+    );
+  });
+
+  it("traverses playable categories skipping empty ones", () => {
+    const categories: CategoryResult[] = [
+      { id: "empty-0", title: "Empty", description: "", kind: "ranked-messages", items: [] },
+      {
+        id: "cat-1",
+        title: "Cat 1",
+        description: "",
+        kind: "ranked-messages",
+        items: [{ rank: 1, message: makeMessage() }],
+      },
+      { id: "empty-2", title: "Empty", description: "", kind: "ranked-messages", items: [] },
+      {
+        id: "cat-3",
+        title: "Cat 3",
+        description: "",
+        kind: "ranked-messages",
+        items: [{ rank: 1, message: makeMessage({ id: "m2" }) }],
+      },
+    ];
+
+    expect(getFirstPlayableCategoryIndex(categories)).toBe(1);
+    expect(getNextPlayableCategoryIndex(categories, 1)).toBe(3);
+    expect(getNextPlayableCategoryIndex(categories, 3)).toBe(-1);
+    expect(getPrevPlayableCategoryIndex(categories, 3)).toBe(1);
+    expect(getPrevPlayableCategoryIndex(categories, 1)).toBe(-1);
+  });
+});
