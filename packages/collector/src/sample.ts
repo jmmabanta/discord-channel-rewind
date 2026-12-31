@@ -78,9 +78,9 @@ function makePicsumItem(seed: string, width: number, height: number, filename: s
 }
 
 /**
- * Generates a realistic 25-message sample dataset across 6 authors
- * (Alex: 8, Maya: 6, Sam: 5, Priya: 3, Jordan: 2, Casey: 1)
- * covering 12 text messages, 10 picsum.photos pictures, and 3 video clips.
+ * Generates a realistic 32-message sample dataset across 6 authors
+ * (Alex: 11, Maya: 8, Sam: 6, Priya: 4, Jordan: 2, Casey: 1)
+ * covering 12 text messages, 10 picsum.photos pictures, and 10 video clips.
  */
 export function createSampleMessages(year: number): RewindMessage[] {
   return [
@@ -340,7 +340,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       mediaItems: [makePicsumItem("rewind-city-lights", 900, 560, "city-lights.jpg")],
     }),
 
-    // --- 3 Video Messages ---
+    // --- 10 Video Messages ---
     makeSampleMessage({
       id: "3001",
       author: AUTHORS.alex,
@@ -393,6 +393,132 @@ export function createSampleMessages(year: number): RewindMessage[] {
           url: "https://example.invalid/treat-heist.mp4",
           contentType: "video/mp4",
           filename: "treat-heist.mp4",
+        },
+      ],
+    }),
+    makeSampleMessage({
+      id: "3004",
+      author: AUTHORS.priya,
+      content: "Sourdough oven spring timelapse — finally nailed the hydration ratio!",
+      timestamp: `${year}-02-14T16:20:00.000Z`,
+      reactions: [
+        { emoji: "🍞", count: 7 },
+        { emoji: "🤤", count: 5 },
+      ],
+      mediaType: "video",
+      mediaItems: [
+        {
+          url: "https://example.invalid/sourdough-timelapse.mp4",
+          contentType: "video/mp4",
+          filename: "sourdough-timelapse.mp4",
+        },
+      ],
+    }),
+    makeSampleMessage({
+      id: "3005",
+      author: AUTHORS.alex,
+      content: "Live soundcheck clip from the indie show downtown last night.",
+      timestamp: `${year}-05-08T03:15:00.000Z`,
+      reactions: [
+        { emoji: "🎸", count: 6 },
+        { emoji: "🔥", count: 5 },
+      ],
+      mediaType: "video",
+      mediaItems: [
+        {
+          url: "https://example.invalid/downtown-soundcheck.mp4",
+          contentType: "video/mp4",
+          filename: "downtown-soundcheck.mp4",
+        },
+      ],
+    }),
+    makeSampleMessage({
+      id: "3006",
+      author: AUTHORS.maya,
+      content: "Kayaking under the bridge right as the morning fog started to lift.",
+      timestamp: `${year}-06-19T13:50:00.000Z`,
+      reactions: [
+        { emoji: "🛶", count: 6 },
+        { emoji: "🌊", count: 4 },
+      ],
+      mediaType: "video",
+      mediaItems: [
+        {
+          url: "https://example.invalid/morning-kayak.mp4",
+          contentType: "video/mp4",
+          filename: "morning-kayak.mp4",
+        },
+      ],
+    }),
+    makeSampleMessage({
+      id: "3007",
+      author: AUTHORS.alex,
+      content: "Mechanical keyboard sound test after lubing all the switches.",
+      timestamp: `${year}-08-03T20:10:00.000Z`,
+      reactions: [
+        { emoji: "⌨️", count: 5 },
+        { emoji: "✨", count: 4 },
+      ],
+      mediaType: "video",
+      mediaItems: [
+        {
+          url: "https://example.invalid/keyboard-soundtest.mp4",
+          contentType: "video/mp4",
+          filename: "keyboard-soundtest.mp4",
+        },
+      ],
+    }),
+    makeSampleMessage({
+      id: "3008",
+      author: AUTHORS.sam,
+      content: "Caught a street musician looping five instruments live in the park.",
+      timestamp: `${year}-09-12T22:05:00.000Z`,
+      reactions: [
+        { emoji: "🎺", count: 5 },
+        { emoji: "👏", count: 3 },
+      ],
+      mediaType: "video",
+      mediaItems: [
+        {
+          url: "https://example.invalid/park-loop-set.mp4",
+          contentType: "video/mp4",
+          filename: "park-loop-set.mp4",
+        },
+      ],
+    }),
+    makeSampleMessage({
+      id: "3009",
+      author: AUTHORS.maya,
+      content: "First test flight of the mini drone over the soccer field.",
+      timestamp: `${year}-11-02T18:40:00.000Z`,
+      reactions: [
+        { emoji: "🚁", count: 4 },
+        { emoji: "😮", count: 3 },
+      ],
+      mediaType: "video",
+      mediaItems: [
+        {
+          url: "https://example.invalid/drone-test-flight.mp4",
+          contentType: "video/mp4",
+          filename: "drone-test-flight.mp4",
+        },
+      ],
+    }),
+    makeSampleMessage({
+      id: "3010",
+      author: AUTHORS.alex,
+      content: "New Year's Eve fireworks reflected across the lake!",
+      timestamp: `${year}-12-31T23:59:00.000Z`,
+      reactions: [
+        { emoji: "🎆", count: 4 },
+        { emoji: "🎉", count: 2 },
+      ],
+      mediaType: "video",
+      mediaItems: [
+        {
+          url: "https://example.invalid/lake-fireworks.mp4",
+          contentType: "video/mp4",
+          filename: "lake-fireworks.mp4",
         },
       ],
     }),

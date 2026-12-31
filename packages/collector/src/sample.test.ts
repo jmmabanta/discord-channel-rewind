@@ -12,7 +12,7 @@ describe("createSampleMessages", () => {
 
     expect(textMessages.length).toBeGreaterThanOrEqual(10);
     expect(pictureMessages.length).toBeGreaterThanOrEqual(8);
-    expect(videoMessages.length).toBeGreaterThanOrEqual(2);
+    expect(videoMessages.length).toBeGreaterThanOrEqual(10);
 
     for (const msg of messages) {
       const expectedCount = (msg.reactions ?? []).reduce((sum, r) => sum + r.count, 0);
@@ -36,6 +36,9 @@ describe("createSampleMessages", () => {
     for (const category of snapshot.categories) {
       expect(category.items.length).toBeGreaterThan(0);
     }
+
+    const topVideos = snapshot.categories.find((c) => c.id === "top-videos");
+    expect(topVideos?.items).toHaveLength(10);
 
     const topSenders = snapshot.categories.find((c) => c.id === "top-prolific-senders");
     const bottomSenders = snapshot.categories.find((c) => c.id === "bottom-senders");
