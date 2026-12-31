@@ -295,6 +295,7 @@ export function StorySlideView({
       <div
         className="story-media-stage"
         data-count={getMediaGridCountAttr(message.mediaItems.length)}
+        data-media-type={message.mediaType}
       >
         {message.mediaItems.map((mediaItem, idx) => {
           const src = mediaItem.localPath ?? mediaItem.url;
