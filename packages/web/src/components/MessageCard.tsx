@@ -58,7 +58,6 @@ export function AuthorAvatar({
         className={`avatar avatar-${size}`}
         src={avatarUrl}
         alt={`${name}'s avatar`}
-        loading="lazy"
         onError={() => setFailed(true)}
       />
     );
@@ -81,6 +80,8 @@ export function MessageCard({
   compact?: boolean;
 }) {
   const reactions = message.reactions ?? [];
+  const mediaCountAttr =
+    message.mediaItems.length <= 1 ? "1" : message.mediaItems.length === 2 ? "2" : "many";
 
   return (
     <article className={`message-card${compact ? " message-card-compact" : ""}`}>
@@ -114,7 +115,7 @@ export function MessageCard({
       {message.content.trim().length > 0 && <p className="message-content">{message.content}</p>}
 
       {message.mediaItems.length > 0 && (
-        <div className="message-media-list">
+        <div className="message-media-list" data-count={mediaCountAttr}>
           {message.mediaItems.map((item, idx) => {
             const kind = classifyMediaItem(item);
             const isPicture =
@@ -136,7 +137,6 @@ export function MessageCard({
                     className="media-image"
                     src={src}
                     alt={item.filename ?? message.content ?? "Shared picture"}
-                    loading="lazy"
                   />
                 </a>
               );
