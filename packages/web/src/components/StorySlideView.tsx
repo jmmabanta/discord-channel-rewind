@@ -63,7 +63,6 @@ interface StoryVideoPlayerProps {
   isMuted: boolean;
   volume: number;
   isActive: boolean;
-  selectionToken: number;
   onAutoplayMutedFallback: () => void;
   onVideoProgress: (ratio: number) => void;
   onVideoEnded: () => void;
@@ -76,7 +75,6 @@ function StoryVideoPlayer({
   isMuted,
   volume,
   isActive,
-  selectionToken,
   onAutoplayMutedFallback,
   onVideoProgress,
   onVideoEnded,
@@ -84,7 +82,11 @@ function StoryVideoPlayer({
 }: StoryVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const prevActiveRef = useRef(isActive);
-  const prevTokenRef = useRef(selectionToken);
+  const onVideoProgressRef = useRef(onVideoProgress);
+
+  useEffect(() => {
+    onVideoProgressRef.current = onVideoProgress;
+  }, [onVideoProgress]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -98,17 +100,23 @@ function StoryVideoPlayer({
     if (!video) return;
 
     const newlyActivated = isActive && !prevActiveRef.current;
-    const reselected = isActive && selectionToken !== prevTokenRef.current;
     prevActiveRef.current = isActive;
-    prevTokenRef.current = selectionToken;
 
     if (!isActive || isPaused) {
       video.pause();
       return;
     }
 
-    if (newlyActivated || reselected || video.ended) {
+    if (video.ended) {
       video.currentTime = 0;
+    }
+
+    if (newlyActivated) {
+      const ratio =
+        Number.isFinite(video.duration) && video.duration > 0
+          ? Math.min(1, Math.max(0, video.currentTime / video.duration))
+          : 0;
+      onVideoProgressRef.current(ratio);
     }
 
     const playPromise = video.play();
@@ -125,7 +133,7 @@ function StoryVideoPlayer({
         }
       });
     }
-  }, [isActive, isPaused, onAutoplayMutedFallback, onVideoError, selectionToken, src]);
+  }, [isActive, isPaused, onAutoplayMutedFallback, onVideoError, src]);
 
   return (
     <video
@@ -193,7 +201,6 @@ export function StorySlideView({
   onTogglePause,
 }: StorySlideViewProps) {
   const [activeVideoPos, setActiveVideoPos] = useState(0);
-  const [selectionToken, setSelectionToken] = useState(0);
   const [failedVideoIndices, setFailedVideoIndices] = useState<Set<number>>(() => new Set());
   const meta = getCategoryDisplayMeta(slide.category);
 
@@ -338,8 +345,6 @@ export function StorySlideView({
   const handleSelectVideo = (targetPos: number) => {
     if (totalPlayable <= 1 || targetPos < 0 || targetPos >= totalPlayable) return;
     setActiveVideoPos(targetPos);
-    setSelectionToken((t) => t + 1);
-    onVideoProgress(computeVideoSequenceProgress(targetPos, 0, totalPlayable));
     onVideoSelect?.();
   };
 
@@ -427,7 +432,6 @@ export function StorySlideView({
                     isMuted={isMuted}
                     volume={volume}
                     isActive={isActive}
-                    selectionToken={selectionToken}
                     onAutoplayMutedFallback={onAutoplayMutedFallback}
                     onVideoProgress={handleSequenceProgress}
                     onVideoEnded={handleSequenceEnded}
