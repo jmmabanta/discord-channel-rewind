@@ -1,0 +1,187 @@
+import { useState } from "react";
+import type { MediaItem, RewindMessage } from "@rewind/core";
+
+const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+function formatTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return TIMESTAMP_FORMATTER.format(date);
+}
+
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function getRankClass(rank: number): string {
+  if (rank === 1) return "rank-badge rank-gold";
+  if (rank === 2) return "rank-badge rank-silver";
+  if (rank === 3) return "rank-badge rank-bronze";
+  return "rank-badge";
+}
+
+function isImageItem(item: MediaItem, mediaType: RewindMessage["mediaType"]): boolean {
+  if (item.contentType?.toLowerCase().startsWith("image/")) return true;
+  if (mediaType === "picture") return true;
+  return /\.(png|jpe?g|gif|webp|avif|bmp)(?:$|\?)/i.test(item.filename ?? item.url);
+}
+
+export function AuthorAvatar({
+  name,
+  avatarUrl,
+  size = "md",
+}: {
+  name: string;
+  avatarUrl?: string;
+  size?: "sm" | "md" | "lg";
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (avatarUrl && !failed) {
+    return (
+      <img
+        className={`avatar avatar-${size}`}
+        src={avatarUrl}
+        alt={`${name}'s avatar`}
+        loading="lazy"
+        onError={() => setFailed(true)}
+      />
+    );
+  }
+
+  return (
+    <span className={`avatar avatar-fallback avatar-${size}`} aria-hidden="true">
+      {getInitials(name) || "?"}
+    </span>
+  );
+}
+
+export function MessageCard({
+  message,
+  rank,
+  compact = false,
+}: {
+  message: RewindMessage;
+  rank?: number;
+  compact?: boolean;
+}) {
+  const reactions = message.reactions ?? [];
+
+  return (
+    <article className={`message-card${compact ? " message-card-compact" : ""}`}>
+      <header className="message-header">
+        <div className="message-author-group">
+          {rank !== undefined && <span className={getRankClass(rank)}>#{rank}</span>}
+          <AuthorAvatar
+            name={message.authorName}
+            avatarUrl={message.authorAvatarUrl}
+            size={compact ? "sm" : "md"}
+          />
+          <div className="message-author-meta">
+            <span className="message-author-name">{message.authorName}</span>
+            <time className="message-timestamp" dateTime={message.timestamp}>
+              {formatTimestamp(message.timestamp)}
+            </time>
+          </div>
+        </div>
+        <a
+          className="message-jump-link"
+          href={message.jumpUrl}
+          target="_blank"
+          rel="noreferrer"
+          title="Open original message in Discord"
+        >
+          Jump ↗
+        </a>
+      </header>
+
+      {message.content.trim().length > 0 && <p className="message-content">{message.content}</p>}
+
+      {message.mediaItems.length > 0 && (
+        <div className="message-media-list">
+          {message.mediaItems.map((item, idx) => {
+            const src = item.localPath ?? item.url;
+            if (isImageItem(item, message.mediaType)) {
+              return (
+                <a
+                  key={`${message.id}-media-${idx}`}
+                  className="media-image-link"
+                  href={src}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <img
+                    className="media-image"
+                    src={src}
+                    alt={item.filename ?? message.content ?? "Shared picture"}
+                    loading="lazy"
+                  />
+                </a>
+              );
+            }
+
+            if (message.mediaType === "video") {
+              if (item.localPath) {
+                return (
+                  <video
+                    key={`${message.id}-video-${idx}`}
+                    className="media-video"
+                    controls
+                    preload="metadata"
+                    src={item.localPath}
+                  />
+                );
+              }
+              return (
+                <div key={`${message.id}-video-${idx}`} className="media-video-placeholder">
+                  <span className="video-play-icon" aria-hidden="true">
+                    ▶
+                  </span>
+                  <div className="video-meta">
+                    <span className="video-filename">{item.filename ?? "video-clip.mp4"}</span>
+                    <span className="video-subtitle">
+                      Video clip (downloaded locally when running live collector)
+                    </span>
+                  </div>
+                </div>
+              );
+            }
+
+            return null;
+          })}
+        </div>
+      )}
+
+      <footer className="message-reactions" aria-label="Reactions">
+        {reactions.length > 0 ? (
+          reactions.map((reaction) => (
+            <span key={reaction.emoji} className="reaction-pill">
+              <span className="reaction-emoji">{reaction.emoji}</span>
+              <span className="reaction-count">{reaction.count}</span>
+            </span>
+          ))
+        ) : message.reactionCount > 0 ? (
+          <span className="reaction-pill">
+            <span className="reaction-emoji">✨</span>
+            <span className="reaction-count">{message.reactionCount}</span>
+          </span>
+        ) : (
+          <span className="reaction-empty">No reactions</span>
+        )}
+      </footer>
+    </article>
+  );
+}
