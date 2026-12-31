@@ -1,31 +1,49 @@
 import { describe, expect, it } from "vitest";
-import { buildRewindSnapshot } from "@rewind/core";
+import { buildRewindSnapshot, classifyMediaItem } from "@rewind/core";
 import { createSampleMessages } from "./sample.js";
 
 describe("createSampleMessages", () => {
-  it("generates text, picture, and video messages with consistent reaction counts", () => {
+  it("generates text, multi-photo, multi-video, and mixed messages with playable stock videos", () => {
     const messages = createSampleMessages(2026);
 
-    const textMessages = messages.filter((m) => m.mediaType === "text");
-    const pictureMessages = messages.filter((m) => m.mediaType === "picture");
-    const videoMessages = messages.filter((m) => m.mediaType === "video");
+    const textMessages = messages.filter((m) => m.mediaItems.length === 0);
+    const multiPhotoMessages = messages.filter(
+      (m) =>
+        m.mediaItems.filter((item) => classifyMediaItem(item) === "picture").length >= 2 &&
+        m.mediaItems.every((item) => classifyMediaItem(item) === "picture"),
+    );
+    const multiVideoMessages = messages.filter(
+      (m) =>
+        m.mediaItems.filter((item) => classifyMediaItem(item) === "video").length >= 2 &&
+        m.mediaItems.every((item) => classifyMediaItem(item) === "video"),
+    );
+    const mixedMessages = messages.filter(
+      (m) =>
+        m.mediaItems.some((item) => classifyMediaItem(item) === "picture") &&
+        m.mediaItems.some((item) => classifyMediaItem(item) === "video"),
+    );
 
     expect(textMessages.length).toBeGreaterThanOrEqual(10);
-    expect(pictureMessages.length).toBeGreaterThanOrEqual(8);
-    expect(videoMessages.length).toBeGreaterThanOrEqual(10);
+    expect(multiPhotoMessages.length).toBeGreaterThanOrEqual(3);
+    expect(multiVideoMessages.length).toBeGreaterThanOrEqual(3);
+    expect(mixedMessages.length).toBeGreaterThanOrEqual(3);
 
     for (const msg of messages) {
       const expectedCount = (msg.reactions ?? []).reduce((sum, r) => sum + r.count, 0);
       expect(msg.reactionCount).toBe(expectedCount);
-    }
 
-    for (const pic of pictureMessages) {
-      expect(pic.mediaItems.length).toBeGreaterThan(0);
-      expect(pic.mediaItems[0]?.url).toMatch(/^https:\/\/picsum\.photos\/seed\//);
+      for (const item of msg.mediaItems) {
+        const kind = classifyMediaItem(item);
+        if (kind === "picture") {
+          expect(item.url).toMatch(/^https:\/\/picsum\.photos\/seed\//);
+        } else if (kind === "video") {
+          expect(item.url).toMatch(/^https:\/\/assets\.mixkit\.co\/videos\/\d+\/\d+-720\.mp4$/);
+        }
+      }
     }
   });
 
-  it("populates all default categories with disjoint top and bottom senders", () => {
+  it("filters mixed posts per category while keeping all attachments in sender spotlights", () => {
     const snapshot = buildRewindSnapshot(createSampleMessages(2026), {
       year: 2026,
       timezone: "UTC",
@@ -33,15 +51,52 @@ describe("createSampleMessages", () => {
     });
 
     expect(snapshot.categories).toHaveLength(5);
-    for (const category of snapshot.categories) {
-      expect(category.items.length).toBeGreaterThan(0);
-    }
 
+    const topMessages = snapshot.categories.find((c) => c.id === "top-messages");
+    const topPictures = snapshot.categories.find((c) => c.id === "top-pictures");
     const topVideos = snapshot.categories.find((c) => c.id === "top-videos");
-    expect(topVideos?.items).toHaveLength(10);
-
     const topSenders = snapshot.categories.find((c) => c.id === "top-prolific-senders");
     const bottomSenders = snapshot.categories.find((c) => c.id === "bottom-senders");
+
+    expect(topMessages?.kind).toBe("ranked-messages");
+    if (topMessages?.kind === "ranked-messages") {
+      expect(topMessages.items).toHaveLength(10);
+      for (const entry of topMessages.items) {
+        expect(entry.message.mediaItems).toHaveLength(0);
+      }
+    }
+
+    expect(topPictures?.kind).toBe("ranked-messages");
+    if (topPictures?.kind === "ranked-messages") {
+      expect(topPictures.items).toHaveLength(10);
+      const picIds = new Set(topPictures.items.map((i) => i.message.id));
+      expect(picIds.has("4001")).toBe(true);
+      expect(picIds.has("4002")).toBe(true);
+      expect(picIds.has("4003")).toBe(true);
+      for (const entry of topPictures.items) {
+        expect(entry.message.mediaType).toBe("picture");
+        expect(entry.message.mediaItems.length).toBeGreaterThan(0);
+        for (const item of entry.message.mediaItems) {
+          expect(classifyMediaItem(item)).toBe("picture");
+        }
+      }
+    }
+
+    expect(topVideos?.kind).toBe("ranked-messages");
+    if (topVideos?.kind === "ranked-messages") {
+      expect(topVideos.items).toHaveLength(10);
+      const vidIds = new Set(topVideos.items.map((i) => i.message.id));
+      expect(vidIds.has("4001")).toBe(true);
+      expect(vidIds.has("4002")).toBe(true);
+      expect(vidIds.has("4003")).toBe(true);
+      for (const entry of topVideos.items) {
+        expect(entry.message.mediaType).toBe("video");
+        expect(entry.message.mediaItems.length).toBeGreaterThan(0);
+        for (const item of entry.message.mediaItems) {
+          expect(classifyMediaItem(item)).toBe("video");
+        }
+      }
+    }
 
     expect(topSenders?.kind).toBe("sender-spotlight");
     expect(bottomSenders?.kind).toBe("sender-spotlight");
@@ -52,6 +107,17 @@ describe("createSampleMessages", () => {
       for (const id of bottomIds) {
         expect(topIds.has(id)).toBe(false);
       }
+
+      const mixedHighlight = topSenders.items
+        .flatMap((sender) => sender.highlights)
+        .find((msg) => msg.id === "4001");
+      expect(mixedHighlight).toBeDefined();
+      expect(mixedHighlight?.mediaItems.some((item) => classifyMediaItem(item) === "picture")).toBe(
+        true,
+      );
+      expect(mixedHighlight?.mediaItems.some((item) => classifyMediaItem(item) === "video")).toBe(
+        true,
+      );
     }
   });
 });

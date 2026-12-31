@@ -77,10 +77,20 @@ function makePicsumItem(seed: string, width: number, height: number, filename: s
   };
 }
 
+function makeStockVideoItem(mixkitId: string, filename: string): MediaItem {
+  return {
+    url: `https://assets.mixkit.co/videos/${mixkitId}/${mixkitId}-720.mp4`,
+    contentType: "video/mp4",
+    filename,
+  };
+}
+
 /**
- * Generates a realistic 32-message sample dataset across 6 authors
- * (Alex: 11, Maya: 8, Sam: 6, Priya: 4, Jordan: 2, Casey: 1)
- * covering 12 text messages, 10 picsum.photos pictures, and 10 video clips.
+ * Generates a realistic 35-message sample dataset across 6 authors
+ * (Alex: 12, Maya: 9, Sam: 7, Priya: 4, Jordan: 2, Casey: 1)
+ * covering 12 text messages, 10 picture messages (including 2-, 3-, and 4-photo posts),
+ * 10 video messages (including 2- and 3-video posts using playable Mixkit stock clips),
+ * and 3 mixed photo+video messages ranked into both Top Pictures and Top Videos.
  */
 export function createSampleMessages(year: number): RewindMessage[] {
   return [
@@ -232,7 +242,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
     makeSampleMessage({
       id: "2002",
       author: AUTHORS.alex,
-      content: "Finally cleaned up the desk setup and hid all the cables behind the monitor.",
+      content: "Finally cleaned up the desk setup and hid all the cables — before and after shots!",
       timestamp: `${year}-02-18T19:45:00.000Z`,
       reactions: [
         { emoji: "✨", count: 12 },
@@ -240,7 +250,10 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "👏", count: 5 },
       ],
       mediaType: "picture",
-      mediaItems: [makePicsumItem("rewind-desk-setup", 800, 600, "desk-setup.jpg")],
+      mediaItems: [
+        makePicsumItem("rewind-desk-setup", 800, 600, "desk-setup-1.jpg"),
+        makePicsumItem("rewind-desk-setup-after", 800, 600, "desk-setup-2.jpg"),
+      ],
     }),
     makeSampleMessage({
       id: "2003",
@@ -258,14 +271,18 @@ export function createSampleMessages(year: number): RewindMessage[] {
     makeSampleMessage({
       id: "2004",
       author: AUTHORS.priya,
-      content: "Attempt #3 at homemade ramen from scratch. Broth simmered for 10 hours!",
+      content: "Attempt #3 at homemade ramen from scratch. Broth, toppings, and final bowl!",
       timestamp: `${year}-05-30T02:10:00.000Z`,
       reactions: [
         { emoji: "🍜", count: 13 },
         { emoji: "🤤", count: 9 },
       ],
       mediaType: "picture",
-      mediaItems: [makePicsumItem("rewind-homemade-ramen", 800, 600, "homemade-ramen.jpg")],
+      mediaItems: [
+        makePicsumItem("rewind-homemade-ramen", 800, 600, "homemade-ramen-broth.jpg"),
+        makePicsumItem("rewind-ramen-toppings", 800, 600, "homemade-ramen-toppings.jpg"),
+        makePicsumItem("rewind-ramen-bowl", 800, 600, "homemade-ramen-bowl.jpg"),
+      ],
     }),
     makeSampleMessage({
       id: "2005",
@@ -282,14 +299,19 @@ export function createSampleMessages(year: number): RewindMessage[] {
     makeSampleMessage({
       id: "2006",
       author: AUTHORS.alex,
-      content: "Team offsite whiteboard after 3 hours of architecture brainstorming.",
+      content: "Team offsite whiteboard gallery after 3 hours of architecture brainstorming.",
       timestamp: `${year}-08-29T20:40:00.000Z`,
       reactions: [
         { emoji: "🧠", count: 9 },
         { emoji: "😂", count: 7 },
       ],
       mediaType: "picture",
-      mediaItems: [makePicsumItem("rewind-whiteboard-chaos", 900, 500, "whiteboard-chaos.jpg")],
+      mediaItems: [
+        makePicsumItem("rewind-whiteboard-1", 900, 500, "whiteboard-1.jpg"),
+        makePicsumItem("rewind-whiteboard-2", 900, 500, "whiteboard-2.jpg"),
+        makePicsumItem("rewind-whiteboard-3", 900, 500, "whiteboard-3.jpg"),
+        makePicsumItem("rewind-whiteboard-4", 900, 500, "whiteboard-4.jpg"),
+      ],
     }),
     makeSampleMessage({
       id: "2007",
@@ -340,11 +362,11 @@ export function createSampleMessages(year: number): RewindMessage[] {
       mediaItems: [makePicsumItem("rewind-city-lights", 900, 560, "city-lights.jpg")],
     }),
 
-    // --- 10 Video Messages ---
+    // --- 10 Video Messages (Mixkit stock clips) ---
     makeSampleMessage({
       id: "3001",
       author: AUTHORS.alex,
-      content: "Quick 30-second demo of the new slideshow transitions in action!",
+      content: "Quick demo clip of the coastal waves right before sunset!",
       timestamp: `${year}-10-05T15:00:00.000Z`,
       reactions: [
         { emoji: "🎬", count: 10 },
@@ -352,18 +374,12 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "👏", count: 4 },
       ],
       mediaType: "video",
-      mediaItems: [
-        {
-          url: "https://example.invalid/launch-demo.mp4",
-          contentType: "video/mp4",
-          filename: "launch-demo.mp4",
-        },
-      ],
+      mediaItems: [makeStockVideoItem("1164", "coastal-waves.mp4")],
     }),
     makeSampleMessage({
       id: "3002",
       author: AUTHORS.maya,
-      content: "Timelapse of the thunderstorm rolling over the bay.",
+      content: "Two-part timelapse of the clouds and breeze rolling over the valley.",
       timestamp: `${year}-07-11T23:45:00.000Z`,
       reactions: [
         { emoji: "⚡", count: 9 },
@@ -371,17 +387,14 @@ export function createSampleMessages(year: number): RewindMessage[] {
       ],
       mediaType: "video",
       mediaItems: [
-        {
-          url: "https://example.invalid/storm-timelapse.mp4",
-          contentType: "video/mp4",
-          filename: "storm-timelapse.mp4",
-        },
+        makeStockVideoItem("1173", "valley-breeze-1.mp4"),
+        makeStockVideoItem("4006", "valley-breeze-2.mp4"),
       ],
     }),
     makeSampleMessage({
       id: "3003",
       author: AUTHORS.sam,
-      content: "My dog figuring out how to open the treat cabinet on camera.",
+      content: "Three quick clips from our weekend park walk — wait for the last one!",
       timestamp: `${year}-03-27T17:30:00.000Z`,
       reactions: [
         { emoji: "🐶", count: 8 },
@@ -389,11 +402,9 @@ export function createSampleMessages(year: number): RewindMessage[] {
       ],
       mediaType: "video",
       mediaItems: [
-        {
-          url: "https://example.invalid/treat-heist.mp4",
-          contentType: "video/mp4",
-          filename: "treat-heist.mp4",
-        },
+        makeStockVideoItem("4007", "park-walk-1.mp4"),
+        makeStockVideoItem("4008", "park-walk-2.mp4"),
+        makeStockVideoItem("4010", "park-walk-3.mp4"),
       ],
     }),
     makeSampleMessage({
@@ -406,18 +417,12 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "🤤", count: 5 },
       ],
       mediaType: "video",
-      mediaItems: [
-        {
-          url: "https://example.invalid/sourdough-timelapse.mp4",
-          contentType: "video/mp4",
-          filename: "sourdough-timelapse.mp4",
-        },
-      ],
+      mediaItems: [makeStockVideoItem("4011", "sourdough-timelapse.mp4")],
     }),
     makeSampleMessage({
       id: "3005",
       author: AUTHORS.alex,
-      content: "Live soundcheck clip from the indie show downtown last night.",
+      content: "Back-to-back clips from the indie show soundcheck downtown last night.",
       timestamp: `${year}-05-08T03:15:00.000Z`,
       reactions: [
         { emoji: "🎸", count: 6 },
@@ -425,11 +430,8 @@ export function createSampleMessages(year: number): RewindMessage[] {
       ],
       mediaType: "video",
       mediaItems: [
-        {
-          url: "https://example.invalid/downtown-soundcheck.mp4",
-          contentType: "video/mp4",
-          filename: "downtown-soundcheck.mp4",
-        },
+        makeStockVideoItem("4012", "downtown-soundcheck-1.mp4"),
+        makeStockVideoItem("4013", "downtown-soundcheck-2.mp4"),
       ],
     }),
     makeSampleMessage({
@@ -442,13 +444,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "🌊", count: 4 },
       ],
       mediaType: "video",
-      mediaItems: [
-        {
-          url: "https://example.invalid/morning-kayak.mp4",
-          contentType: "video/mp4",
-          filename: "morning-kayak.mp4",
-        },
-      ],
+      mediaItems: [makeStockVideoItem("4014", "morning-kayak.mp4")],
     }),
     makeSampleMessage({
       id: "3007",
@@ -460,13 +456,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "✨", count: 4 },
       ],
       mediaType: "video",
-      mediaItems: [
-        {
-          url: "https://example.invalid/keyboard-soundtest.mp4",
-          contentType: "video/mp4",
-          filename: "keyboard-soundtest.mp4",
-        },
-      ],
+      mediaItems: [makeStockVideoItem("4015", "keyboard-soundtest.mp4")],
     }),
     makeSampleMessage({
       id: "3008",
@@ -478,13 +468,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "👏", count: 3 },
       ],
       mediaType: "video",
-      mediaItems: [
-        {
-          url: "https://example.invalid/park-loop-set.mp4",
-          contentType: "video/mp4",
-          filename: "park-loop-set.mp4",
-        },
-      ],
+      mediaItems: [makeStockVideoItem("4016", "park-loop-set.mp4")],
     }),
     makeSampleMessage({
       id: "3009",
@@ -496,13 +480,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "😮", count: 3 },
       ],
       mediaType: "video",
-      mediaItems: [
-        {
-          url: "https://example.invalid/drone-test-flight.mp4",
-          contentType: "video/mp4",
-          filename: "drone-test-flight.mp4",
-        },
-      ],
+      mediaItems: [makeStockVideoItem("4017", "drone-test-flight.mp4")],
     }),
     makeSampleMessage({
       id: "3010",
@@ -514,12 +492,58 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "🎉", count: 2 },
       ],
       mediaType: "video",
+      mediaItems: [makeStockVideoItem("4018", "lake-fireworks.mp4")],
+    }),
+
+    // --- 3 Mixed Photo + Video Messages ---
+    makeSampleMessage({
+      id: "4001",
+      author: AUTHORS.alex,
+      content: "Summit weekend photo dump + quick pan video from the overlook!",
+      timestamp: `${year}-09-21T18:10:00.000Z`,
+      reactions: [
+        { emoji: "🏔️", count: 16 },
+        { emoji: "🔥", count: 12 },
+        { emoji: "😍", count: 7 },
+      ],
+      mediaType: "video",
       mediaItems: [
-        {
-          url: "https://example.invalid/lake-fireworks.mp4",
-          contentType: "video/mp4",
-          filename: "lake-fireworks.mp4",
-        },
+        makePicsumItem("rewind-summit-view-1", 900, 600, "summit-view-1.jpg"),
+        makePicsumItem("rewind-summit-view-2", 900, 600, "summit-view-2.jpg"),
+        makeStockVideoItem("1164", "summit-pan.mp4"),
+      ],
+    }),
+    makeSampleMessage({
+      id: "4002",
+      author: AUTHORS.maya,
+      content: "Botanical garden golden hour — snapped a photo and a short clip.",
+      timestamp: `${year}-05-11T19:25:00.000Z`,
+      reactions: [
+        { emoji: "🌻", count: 14 },
+        { emoji: "✨", count: 8 },
+        { emoji: "❤️", count: 4 },
+      ],
+      mediaType: "video",
+      mediaItems: [
+        makePicsumItem("rewind-garden-bloom", 850, 600, "garden-bloom.jpg"),
+        makeStockVideoItem("1173", "garden-breeze.mp4"),
+      ],
+    }),
+    makeSampleMessage({
+      id: "4003",
+      author: AUTHORS.sam,
+      content: "Coastal road trip highlights: one postcard shot and two quick drive clips.",
+      timestamp: `${year}-08-16T21:00:00.000Z`,
+      reactions: [
+        { emoji: "🚗", count: 11 },
+        { emoji: "🌊", count: 6 },
+        { emoji: "🙌", count: 4 },
+      ],
+      mediaType: "video",
+      mediaItems: [
+        makePicsumItem("rewind-coastal-postcard", 900, 560, "coastal-postcard.jpg"),
+        makeStockVideoItem("4008", "coastal-drive-1.mp4"),
+        makeStockVideoItem("4013", "coastal-drive-2.mp4"),
       ],
     }),
   ];
