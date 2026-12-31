@@ -6,7 +6,9 @@ import {
   getFirstPlayableCategoryIndex,
   getNextPlayableCategoryIndex,
   getPrevPlayableCategoryIndex,
+  type StorySlide,
 } from "../story/storyEngine";
+import { computeAdaptiveDeltaMs, preloadSlideAssets } from "../story/slidePreloader";
 import { CategoryEndScreen } from "./CategoryEndScreen";
 import { StorySlideView } from "./StorySlideView";
 
@@ -188,8 +190,59 @@ export function StoryViewer({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [goNext, goPrev, onClose]);
 
-  // Timed auto-advance via requestAnimationFrame
+  // Timed auto-advance via requestAnimationFrame & next-slide asset preloading
   const elapsedRef = useRef(0);
+  const goNextRef = useRef(goNext);
+  const nextSlideReadyRef = useRef(true);
+  const pendingVideoAdvanceRef = useRef(false);
+
+  useEffect(() => {
+    goNextRef.current = goNext;
+  }, [goNext]);
+
+  useEffect(() => {
+    pendingVideoAdvanceRef.current = false;
+
+    const nextSlidesToPreload: StorySlide[] = [];
+    if (slideIndex + 1 < slides.length) {
+      const nextSlide = slides[slideIndex + 1];
+      if (nextSlide) {
+        nextSlidesToPreload.push(nextSlide);
+      }
+    } else if (mode === "play-all") {
+      const nextCatIdx = getNextPlayableCategoryIndex(categories, categoryIndex);
+      const nextCat = nextCatIdx >= 0 ? categories[nextCatIdx] : undefined;
+      if (nextCat) {
+        const nextCatSlides = buildCategorySlides(nextCat);
+        if (nextCatSlides[0]) {
+          nextSlidesToPreload.push(nextCatSlides[0]);
+        }
+        if (nextCatSlides[1]) {
+          nextSlidesToPreload.push(nextCatSlides[1]);
+        }
+      }
+    }
+
+    const handle = preloadSlideAssets(nextSlidesToPreload);
+    nextSlideReadyRef.current = handle.isInitiallyReady;
+    let cancelled = false;
+
+    void handle.promise.then(() => {
+      if (cancelled) {
+        return;
+      }
+      nextSlideReadyRef.current = true;
+      if (pendingVideoAdvanceRef.current) {
+        pendingVideoAdvanceRef.current = false;
+        goNextRef.current();
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      handle.cancel();
+    };
+  }, [categories, categoryIndex, mode, slideIndex, slides]);
 
   useEffect(() => {
     elapsedRef.current = 0;
@@ -207,11 +260,13 @@ export function StoryViewer({
     function tick(now: number) {
       const dt = Math.min(now - lastTime, 100);
       lastTime = now;
-      elapsedRef.current += dt;
+      const currentRatio = Math.min(1, elapsedRef.current / durationMs);
+      const effectiveDt = computeAdaptiveDeltaMs(dt, currentRatio, nextSlideReadyRef.current);
+      elapsedRef.current += effectiveDt;
       const ratio = Math.min(1, elapsedRef.current / durationMs);
       setProgress(ratio);
 
-      if (ratio >= 1) {
+      if (ratio >= 1 && nextSlideReadyRef.current) {
         goNext();
         return;
       }
@@ -291,6 +346,15 @@ export function StoryViewer({
   const handleVideoError = useCallback(() => {
     setVideoFallbackActive(true);
   }, []);
+
+  const handleVideoEnded = useCallback(() => {
+    if (nextSlideReadyRef.current) {
+      goNext();
+    } else {
+      pendingVideoAdvanceRef.current = true;
+      setProgress(0.98);
+    }
+  }, [goNext]);
 
   if (!activeCategory || !currentSlide) {
     return null;
@@ -409,7 +473,7 @@ export function StoryViewer({
             isMuted={isMuted}
             onAutoplayMutedFallback={handleAutoplayMutedFallback}
             onVideoProgress={handleVideoProgress}
-            onVideoEnded={goNext}
+            onVideoEnded={handleVideoEnded}
             onVideoError={handleVideoError}
           />
 
