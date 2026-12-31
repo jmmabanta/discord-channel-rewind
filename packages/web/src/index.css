@@ -615,7 +615,7 @@ body,
   z-index: 2;
   width: 100%;
   height: 100%;
-  padding: 5.5rem 4.5rem 10.5rem;
+  padding: 4.75rem 5vw 8.5rem;
   display: grid;
   align-items: center;
   justify-items: center;
@@ -646,13 +646,12 @@ body,
 
 .story-media-image,
 .story-media-video {
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
+  width: 100%;
+  height: 100%;
+  max-width: 80vw;
+  max-height: 80dvh;
   object-fit: contain;
-  border-radius: 14px;
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+  filter: drop-shadow(0 22px 48px rgba(0, 0, 0, 0.6));
 }
 
 .story-video-placeholder {
@@ -711,7 +710,7 @@ body,
 }
 
 .story-overlay-inner {
-  max-width: 820px;
+  max-width: 80vw;
   margin: 0 auto;
   display: grid;
   gap: 0.6rem;
@@ -779,21 +778,23 @@ body,
 
 /* Text Message Slide */
 .story-slide-text {
-  padding: 5.5rem 4.5rem 2.5rem;
+  padding: 5rem 4vw 2.25rem;
 }
 
 .story-quote-card {
-  width: 100%;
-  max-width: 820px;
-  max-height: calc(100dvh - 8.5rem);
+  width: 80vw;
+  max-width: 80vw;
+  min-height: 76dvh;
+  max-height: 82dvh;
   background: rgba(15, 18, 28, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 22px;
-  padding: clamp(1.25rem, 3vw, 2.25rem);
+  padding: clamp(1.5rem, 3.5vw, 2.75rem);
   backdrop-filter: blur(18px);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
   gap: 1.25rem;
 }
 
@@ -805,9 +806,12 @@ body,
 }
 
 .story-quote-body {
+  flex: 1;
+  display: flex;
+  align-items: center;
   overflow-y: auto;
   min-height: 0;
-  padding-right: 0.25rem;
+  padding: 0.5rem 0.25rem;
 }
 
 .story-quote-text {
@@ -820,17 +824,17 @@ body,
 }
 
 .story-quote-lg {
-  font-size: clamp(1.5rem, 3.6vw, 2.35rem);
+  font-size: clamp(1.75rem, 4vw, 3rem);
   font-weight: 600;
 }
 
 .story-quote-md {
-  font-size: clamp(1.2rem, 2.5vw, 1.65rem);
+  font-size: clamp(1.35rem, 2.8vw, 2rem);
   font-weight: 500;
 }
 
 .story-quote-sm {
-  font-size: clamp(1rem, 1.8vw, 1.2rem);
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
   line-height: 1.55;
 }
 
@@ -1248,6 +1252,12 @@ body,
     padding: 5.25rem 0.75rem 11rem;
   }
 
+  .story-media-image,
+  .story-media-video {
+    max-width: 94vw;
+    max-height: 74dvh;
+  }
+
   .story-media-stage[data-count="2"],
   .story-media-stage[data-count="many"] {
     grid-template-columns: 1fr;
@@ -1256,6 +1266,16 @@ body,
   .story-slide-text,
   .story-slide-sender {
     padding: 5.25rem 0.85rem 1.25rem;
+  }
+
+  .story-quote-card {
+    width: 92vw;
+    max-width: 92vw;
+    min-height: 72dvh;
+  }
+
+  .story-overlay-inner {
+    max-width: 94vw;
   }
 
   .story-sender-highlights {
