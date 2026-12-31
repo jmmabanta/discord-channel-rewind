@@ -85,12 +85,21 @@ function makeStockVideoItem(mixkitId: string, filename: string): MediaItem {
   };
 }
 
+function makeSoundVideoItem(sampleName: string, filename: string): MediaItem {
+  return {
+    url: `https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/${sampleName}.mp4`,
+    contentType: "video/mp4",
+    filename,
+  };
+}
+
 /**
  * Generates a realistic 35-message sample dataset across 6 authors
  * (Alex: 12, Maya: 9, Sam: 7, Priya: 4, Jordan: 2, Casey: 1)
  * covering 12 text messages, 10 picture messages (including 2-, 3-, and 4-photo posts),
- * 10 video messages (including 2- and 3-video posts using playable Mixkit stock clips),
- * and 3 mixed photo+video messages ranked into both Top Pictures and Top Videos.
+ * 10 video messages (including 2- and 3-video posts using Mixkit stock clips and
+ * public sample clips with audio tracks), and 3 mixed photo+video messages ranked
+ * into both Top Pictures and Top Videos.
  */
 export function createSampleMessages(year: number): RewindMessage[] {
   return [
@@ -362,7 +371,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       mediaItems: [makePicsumItem("rewind-city-lights", 900, 560, "city-lights.jpg")],
     }),
 
-    // --- 10 Video Messages (Mixkit stock clips) ---
+    // --- 10 Video Messages (Mixkit stock clips + public sample clips with sound) ---
     makeSampleMessage({
       id: "3001",
       author: AUTHORS.alex,
@@ -374,7 +383,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "👏", count: 4 },
       ],
       mediaType: "video",
-      mediaItems: [makeStockVideoItem("1164", "coastal-waves.mp4")],
+      mediaItems: [makeSoundVideoItem("ForBiggerMeltdowns", "coastal-waves.mp4")],
     }),
     makeSampleMessage({
       id: "3002",
@@ -430,8 +439,8 @@ export function createSampleMessages(year: number): RewindMessage[] {
       ],
       mediaType: "video",
       mediaItems: [
-        makeStockVideoItem("4012", "downtown-soundcheck-1.mp4"),
-        makeStockVideoItem("4013", "downtown-soundcheck-2.mp4"),
+        makeSoundVideoItem("ForBiggerEscapes", "downtown-soundcheck-1.mp4"),
+        makeSoundVideoItem("ForBiggerJoyrides", "downtown-soundcheck-2.mp4"),
       ],
     }),
     makeSampleMessage({
@@ -456,7 +465,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "✨", count: 4 },
       ],
       mediaType: "video",
-      mediaItems: [makeStockVideoItem("4015", "keyboard-soundtest.mp4")],
+      mediaItems: [makeSoundVideoItem("ForBiggerBlazes", "keyboard-soundtest.mp4")],
     }),
     makeSampleMessage({
       id: "3008",
@@ -510,7 +519,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       mediaItems: [
         makePicsumItem("rewind-summit-view-1", 900, 600, "summit-view-1.jpg"),
         makePicsumItem("rewind-summit-view-2", 900, 600, "summit-view-2.jpg"),
-        makeStockVideoItem("1164", "summit-pan.mp4"),
+        makeSoundVideoItem("ForBiggerBlazes", "summit-pan.mp4"),
       ],
     }),
     makeSampleMessage({
@@ -542,8 +551,8 @@ export function createSampleMessages(year: number): RewindMessage[] {
       mediaType: "video",
       mediaItems: [
         makePicsumItem("rewind-coastal-postcard", 900, 560, "coastal-postcard.jpg"),
-        makeStockVideoItem("4008", "coastal-drive-1.mp4"),
-        makeStockVideoItem("4013", "coastal-drive-2.mp4"),
+        makeSoundVideoItem("ForBiggerJoyrides", "coastal-drive-1.mp4"),
+        makeSoundVideoItem("ForBiggerEscapes", "coastal-drive-2.mp4"),
       ],
     }),
   ];

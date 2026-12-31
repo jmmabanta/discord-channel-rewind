@@ -28,6 +28,11 @@ describe("createSampleMessages", () => {
     expect(multiVideoMessages.length).toBeGreaterThanOrEqual(3);
     expect(mixedMessages.length).toBeGreaterThanOrEqual(3);
 
+    const mixkitVideoRe = /^https:\/\/assets\.mixkit\.co\/videos\/\d+\/\d+-720\.mp4$/;
+    const soundVideoRe =
+      /^https:\/\/commondatastorage\.googleapis\.com\/gtv-videos-bucket\/sample\/[A-Za-z0-9]+\.mp4$/;
+    let soundVideoCount = 0;
+
     for (const msg of messages) {
       const expectedCount = (msg.reactions ?? []).reduce((sum, r) => sum + r.count, 0);
       expect(msg.reactionCount).toBe(expectedCount);
@@ -37,10 +42,16 @@ describe("createSampleMessages", () => {
         if (kind === "picture") {
           expect(item.url).toMatch(/^https:\/\/picsum\.photos\/seed\//);
         } else if (kind === "video") {
-          expect(item.url).toMatch(/^https:\/\/assets\.mixkit\.co\/videos\/\d+\/\d+-720\.mp4$/);
+          const isValidVideoUrl = mixkitVideoRe.test(item.url) || soundVideoRe.test(item.url);
+          expect(isValidVideoUrl).toBe(true);
+          if (soundVideoRe.test(item.url)) {
+            soundVideoCount += 1;
+          }
         }
       }
     }
+
+    expect(soundVideoCount).toBeGreaterThanOrEqual(4);
   });
 
   it("filters mixed posts per category while keeping all attachments in sender spotlights", () => {
@@ -89,6 +100,12 @@ describe("createSampleMessages", () => {
       expect(vidIds.has("4001")).toBe(true);
       expect(vidIds.has("4002")).toBe(true);
       expect(vidIds.has("4003")).toBe(true);
+      const topVideoSoundCount = topVideos.items
+        .flatMap((entry) => entry.message.mediaItems)
+        .filter((item) =>
+          item.url.startsWith("https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/"),
+        ).length;
+      expect(topVideoSoundCount).toBeGreaterThanOrEqual(4);
       for (const entry of topVideos.items) {
         expect(entry.message.mediaType).toBe("video");
         expect(entry.message.mediaItems.length).toBeGreaterThan(0);
