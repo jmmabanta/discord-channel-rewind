@@ -8,5 +8,6 @@
     "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0"
   },
   "forwardPorts": [5173],
+  "appPort": ["5173:5173"],
   "postCreateCommand": "sudo corepack enable && corepack prepare pnpm@10 --activate && pnpm install"
 }
