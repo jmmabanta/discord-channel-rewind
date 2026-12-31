@@ -64,7 +64,7 @@ export function CategoryEndScreen({
             onClick={onBackToPicker}
             data-story-interactive="true"
           >
-            Back to Categories
+            Back to Home
           </button>
         </div>
       </div>

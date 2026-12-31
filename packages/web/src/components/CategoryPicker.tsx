@@ -42,7 +42,7 @@ export function CategoryPicker({ snapshot, onSelectCategory, onPlayAll }: Catego
               disabled={!hasAnyItems}
             >
               <span aria-hidden="true">▶</span>
-              <span>Play All Stories</span>
+              <span>Play All</span>
             </button>
           </div>
         </header>
@@ -83,7 +83,7 @@ export function CategoryPicker({ snapshot, onSelectCategory, onPlayAll }: Catego
                     <p className="category-card-desc">{category.description}</p>
                   </div>
                   <span className="category-card-action">
-                    Watch story <span aria-hidden="true">→</span>
+                    Watch <span aria-hidden="true">→</span>
                   </span>
                 </div>
               </button>
