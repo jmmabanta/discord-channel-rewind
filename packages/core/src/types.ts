@@ -10,6 +10,11 @@ export interface MediaItem {
   height?: number;
 }
 
+export interface MessageReaction {
+  emoji: string;
+  count: number;
+}
+
 export interface RewindMessage {
   id: string;
   authorId: string;
@@ -19,6 +24,7 @@ export interface RewindMessage {
   content: string;
   timestamp: string;
   reactionCount: number;
+  reactions?: MessageReaction[];
   mediaType: MediaType;
   mediaItems: MediaItem[];
   jumpUrl: string;
