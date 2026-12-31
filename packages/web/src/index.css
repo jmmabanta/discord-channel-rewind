@@ -842,6 +842,20 @@ body,
   align-items: center;
 }
 
+.story-quote-card .story-reactions {
+  gap: 0.65rem;
+}
+
+.story-quote-card .story-reaction-pill {
+  gap: 0.5rem;
+  padding: 0.45rem 0.95rem;
+  font-size: 1.15rem;
+}
+
+.story-quote-card .story-reaction-pill .reaction-emoji {
+  font-size: 1.25rem;
+}
+
 /* Sender Spotlight Slide */
 .story-slide-sender {
   padding: 5.5rem 4.5rem 2rem;
