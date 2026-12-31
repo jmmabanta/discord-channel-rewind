@@ -641,9 +641,17 @@ body,
   justify-content: center;
 }
 
+.story-media-cell[data-video-active] {
+  cursor: pointer;
+}
+
 .story-media-cell[data-video-active="false"] {
   opacity: 0.55;
   transition: opacity 0.25s ease;
+}
+
+.story-media-cell[data-video-active="false"]:hover {
+  opacity: 0.85;
 }
 
 .story-media-cell[data-video-active="true"] {

@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { classifyMediaItem, type MediaItem, type RewindMessage } from "@rewind/core";
-import { getCategoryDisplayMeta, getPlayableVideoSrc, type StorySlide } from "../story/storyEngine";
+import {
+  computeVideoSequenceProgress,
+  getCategoryDisplayMeta,
+  getPlayableVideoSrc,
+  type StorySlide,
+} from "../story/storyEngine";
 import {
   AuthorAvatar,
   formatTimestamp,
@@ -17,6 +22,7 @@ interface StorySlideViewProps {
   onVideoProgress: (ratio: number) => void;
   onVideoEnded: () => void;
   onVideoError: () => void;
+  onVideoSelect?: () => void;
 }
 
 function StoryReactions({ message }: { message: RewindMessage }) {
@@ -54,6 +60,7 @@ interface StoryVideoPlayerProps {
   isPaused: boolean;
   isMuted: boolean;
   isActive: boolean;
+  selectionToken: number;
   onAutoplayMutedFallback: () => void;
   onVideoProgress: (ratio: number) => void;
   onVideoEnded: () => void;
@@ -65,12 +72,15 @@ function StoryVideoPlayer({
   isPaused,
   isMuted,
   isActive,
+  selectionToken,
   onAutoplayMutedFallback,
   onVideoProgress,
   onVideoEnded,
   onVideoError,
 }: StoryVideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const prevActiveRef = useRef(isActive);
+  const prevTokenRef = useRef(selectionToken);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -82,12 +92,17 @@ function StoryVideoPlayer({
     const video = videoRef.current;
     if (!video) return;
 
+    const newlyActivated = isActive && !prevActiveRef.current;
+    const reselected = isActive && selectionToken !== prevTokenRef.current;
+    prevActiveRef.current = isActive;
+    prevTokenRef.current = selectionToken;
+
     if (!isActive || isPaused) {
       video.pause();
       return;
     }
 
-    if (video.ended) {
+    if (newlyActivated || reselected || video.ended) {
       video.currentTime = 0;
     }
 
@@ -105,7 +120,7 @@ function StoryVideoPlayer({
         }
       });
     }
-  }, [isActive, isPaused, onAutoplayMutedFallback, onVideoError, src]);
+  }, [isActive, isPaused, onAutoplayMutedFallback, onVideoError, selectionToken, src]);
 
   return (
     <video
@@ -168,8 +183,10 @@ export function StorySlideView({
   onVideoProgress,
   onVideoEnded,
   onVideoError,
+  onVideoSelect,
 }: StorySlideViewProps) {
   const [activeVideoPos, setActiveVideoPos] = useState(0);
+  const [selectionToken, setSelectionToken] = useState(0);
   const [failedVideoIndices, setFailedVideoIndices] = useState<Set<number>>(() => new Set());
   const meta = getCategoryDisplayMeta(slide.category);
 
@@ -296,7 +313,7 @@ export function StorySlideView({
 
   const handleSequenceProgress = (ratio: number) => {
     if (totalPlayable <= 0 || clampedPos < 0) return;
-    onVideoProgress((clampedPos + ratio) / totalPlayable);
+    onVideoProgress(computeVideoSequenceProgress(clampedPos, ratio, totalPlayable));
   };
 
   const handleSequenceEnded = () => {
@@ -304,11 +321,19 @@ export function StorySlideView({
     if (clampedPos + 1 < totalPlayable) {
       const nextPos = clampedPos + 1;
       setActiveVideoPos(nextPos);
-      onVideoProgress(nextPos / totalPlayable);
+      onVideoProgress(computeVideoSequenceProgress(nextPos, 0, totalPlayable));
     } else {
       onVideoProgress(1);
       onVideoEnded();
     }
+  };
+
+  const handleSelectVideo = (targetPos: number) => {
+    if (totalPlayable <= 1 || targetPos < 0 || targetPos >= totalPlayable) return;
+    setActiveVideoPos(targetPos);
+    setSelectionToken((t) => t + 1);
+    onVideoProgress(computeVideoSequenceProgress(targetPos, 0, totalPlayable));
+    onVideoSelect?.();
   };
 
   const handleItemVideoError = (itemIdx: number) => {
@@ -355,17 +380,37 @@ export function StorySlideView({
               : getPlayableVideoSrc(mediaItem);
             if (playableSrc) {
               const isActive = idx === activeItemIdx;
+              const playablePos = playableVideoIndices.indexOf(idx);
+              const isSelectable = totalPlayable > 1 && playablePos >= 0;
               return (
                 <div
                   key={`${message.id}-video-${idx}`}
                   className="story-media-cell"
-                  data-video-active={totalPlayable > 1 ? String(isActive) : undefined}
+                  data-video-active={isSelectable ? String(isActive) : undefined}
+                  data-story-interactive={isSelectable ? "true" : undefined}
+                  role={isSelectable ? "button" : undefined}
+                  tabIndex={isSelectable ? 0 : undefined}
+                  aria-label={
+                    isSelectable ? `Play video ${playablePos + 1} of ${totalPlayable}` : undefined
+                  }
+                  onClick={isSelectable ? () => handleSelectVideo(playablePos) : undefined}
+                  onKeyDown={
+                    isSelectable
+                      ? (event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            handleSelectVideo(playablePos);
+                          }
+                        }
+                      : undefined
+                  }
                 >
                   <StoryVideoPlayer
                     src={playableSrc}
                     isPaused={isPaused}
                     isMuted={isMuted}
                     isActive={isActive}
+                    selectionToken={selectionToken}
                     onAutoplayMutedFallback={onAutoplayMutedFallback}
                     onVideoProgress={handleSequenceProgress}
                     onVideoEnded={handleSequenceEnded}

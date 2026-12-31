@@ -356,6 +356,11 @@ export function StoryViewer({
     }
   }, [goNext]);
 
+  const handleVideoSelect = useCallback(() => {
+    pendingVideoAdvanceRef.current = false;
+    setIsPaused(false);
+  }, []);
+
   if (!activeCategory || !currentSlide) {
     return null;
   }
@@ -475,6 +480,7 @@ export function StoryViewer({
             onVideoProgress={handleVideoProgress}
             onVideoEnded={handleVideoEnded}
             onVideoError={handleVideoError}
+            onVideoSelect={handleVideoSelect}
           />
 
           <button

@@ -4,6 +4,7 @@ import {
   buildCategorySlides,
   computePictureDurationMs,
   computeTextReadingDurationMs,
+  computeVideoSequenceProgress,
   formatStoryHash,
   getFirstPlayableCategoryIndex,
   getNextPlayableCategoryIndex,
@@ -154,6 +155,14 @@ describe("storyEngine", () => {
     expect(hasPlayableVideo(remoteVideo)).toBe(true);
     expect(hasPlayableVideo(placeholderVideo)).toBe(false);
     expect(hasPlayableVideo(pictureMsg)).toBe(false);
+  });
+
+  it("computes multi-video sequence progress for forward skips, backward jumps, and mid-clip playback", () => {
+    expect(computeVideoSequenceProgress(0, 0, 3)).toBeCloseTo(0);
+    expect(computeVideoSequenceProgress(0, 0.5, 3)).toBeCloseTo(1 / 6);
+    expect(computeVideoSequenceProgress(2, 0, 3)).toBeCloseTo(2 / 3);
+    expect(computeVideoSequenceProgress(1, 0.5, 3)).toBeCloseTo(0.5);
+    expect(computeVideoSequenceProgress(0, 0, 0)).toBe(0);
   });
 
   it("parses and formats URL hashes", () => {

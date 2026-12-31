@@ -114,6 +114,19 @@ export function hasPlayableVideo(message: RewindMessage): boolean {
   });
 }
 
+export function computeVideoSequenceProgress(
+  activeIndex: number,
+  clipRatio: number,
+  totalClips: number,
+): number {
+  if (totalClips <= 0) {
+    return 0;
+  }
+  const clampedIndex = Math.max(0, Math.min(totalClips - 1, Math.trunc(activeIndex)));
+  const clampedRatio = Math.max(0, Math.min(1, clipRatio));
+  return (clampedIndex + clampedRatio) / totalClips;
+}
+
 export function buildCategorySlides(category: CategoryResult): StorySlide[] {
   const introSlide: StorySlide = {
     kind: "category-intro",
