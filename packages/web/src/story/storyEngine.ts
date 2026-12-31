@@ -114,6 +114,15 @@ export function hasPlayableVideo(message: RewindMessage): boolean {
   });
 }
 
+export function isVideoCategory(category: CategoryResult | undefined): boolean {
+  if (!category || category.kind !== "ranked-messages") {
+    return false;
+  }
+  return (
+    category.id === "top-videos" || category.items.some((entry) => hasPlayableVideo(entry.message))
+  );
+}
+
 export function computeVideoSequenceProgress(
   activeIndex: number,
   clipRatio: number,

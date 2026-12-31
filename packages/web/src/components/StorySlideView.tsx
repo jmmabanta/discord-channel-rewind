@@ -18,6 +18,7 @@ interface StorySlideViewProps {
   slide: StorySlide;
   isPaused: boolean;
   isMuted: boolean;
+  volume: number;
   onAutoplayMutedFallback: () => void;
   onVideoProgress: (ratio: number) => void;
   onVideoEnded: () => void;
@@ -59,6 +60,7 @@ interface StoryVideoPlayerProps {
   src: string;
   isPaused: boolean;
   isMuted: boolean;
+  volume: number;
   isActive: boolean;
   selectionToken: number;
   onAutoplayMutedFallback: () => void;
@@ -71,6 +73,7 @@ function StoryVideoPlayer({
   src,
   isPaused,
   isMuted,
+  volume,
   isActive,
   selectionToken,
   onAutoplayMutedFallback,
@@ -86,7 +89,8 @@ function StoryVideoPlayer({
     const video = videoRef.current;
     if (!video) return;
     video.muted = isMuted;
-  }, [isMuted]);
+    video.volume = Math.max(0, Math.min(1, volume));
+  }, [isMuted, volume]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -179,6 +183,7 @@ export function StorySlideView({
   slide,
   isPaused,
   isMuted,
+  volume,
   onAutoplayMutedFallback,
   onVideoProgress,
   onVideoEnded,
@@ -409,6 +414,7 @@ export function StorySlideView({
                     src={playableSrc}
                     isPaused={isPaused}
                     isMuted={isMuted}
+                    volume={volume}
                     isActive={isActive}
                     selectionToken={selectionToken}
                     onAutoplayMutedFallback={onAutoplayMutedFallback}

@@ -12,6 +12,7 @@ import {
   getPrevPlayableCategoryIndex,
   hasPlayableVideo,
   INTRO_SLIDE_DURATION_MS,
+  isVideoCategory,
   parseStoryHash,
 } from "./storyEngine.js";
 
@@ -225,5 +226,88 @@ describe("storyEngine", () => {
     expect(getNextPlayableCategoryIndex(categories, 3)).toBe(-1);
     expect(getPrevPlayableCategoryIndex(categories, 3)).toBe(1);
     expect(getPrevPlayableCategoryIndex(categories, 1)).toBe(-1);
+  });
+
+  it("identifies video categories while excluding messages, pictures, and sender spotlights", () => {
+    const videoMessage = makeMessage({
+      id: "v1",
+      mediaType: "video",
+      mediaItems: [
+        {
+          url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4",
+          contentType: "video/mp4",
+        },
+      ],
+    });
+
+    expect(
+      isVideoCategory({
+        id: "top-videos",
+        title: "Top 10 Videos",
+        description: "",
+        kind: "ranked-messages",
+        items: [],
+      }),
+    ).toBe(true);
+
+    expect(
+      isVideoCategory({
+        id: "custom-clips",
+        title: "Custom Clips",
+        description: "",
+        kind: "ranked-messages",
+        items: [{ rank: 1, message: videoMessage }],
+      }),
+    ).toBe(true);
+
+    expect(
+      isVideoCategory({
+        id: "top-messages",
+        title: "Top 10 Messages",
+        description: "",
+        kind: "ranked-messages",
+        items: [{ rank: 1, message: makeMessage() }],
+      }),
+    ).toBe(false);
+
+    expect(
+      isVideoCategory({
+        id: "top-pictures",
+        title: "Top 10 Pictures",
+        description: "",
+        kind: "ranked-messages",
+        items: [
+          {
+            rank: 1,
+            message: makeMessage({
+              mediaType: "picture",
+              mediaItems: [
+                { url: "https://picsum.photos/seed/a/800/600", contentType: "image/jpeg" },
+              ],
+            }),
+          },
+        ],
+      }),
+    ).toBe(false);
+
+    expect(
+      isVideoCategory({
+        id: "top-prolific-senders",
+        title: "Top Senders",
+        description: "",
+        kind: "sender-spotlight",
+        items: [
+          {
+            rank: 1,
+            authorId: "u1",
+            authorName: "Alice",
+            messageCount: 10,
+            highlights: [videoMessage],
+          },
+        ],
+      }),
+    ).toBe(false);
+
+    expect(isVideoCategory(undefined)).toBe(false);
   });
 });

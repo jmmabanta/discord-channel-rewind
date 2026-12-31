@@ -6,6 +6,7 @@ import {
   getFirstPlayableCategoryIndex,
   getNextPlayableCategoryIndex,
   getPrevPlayableCategoryIndex,
+  isVideoCategory,
   type StorySlide,
 } from "../story/storyEngine";
 import { computeAdaptiveDeltaMs, preloadSlideAssets } from "../story/slidePreloader";
@@ -53,6 +54,8 @@ export function StoryViewer({
   const [isPaused, setIsPaused] = useState(false);
   const [isHolding, setIsHolding] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const lastNonZeroVolumeRef = useRef(1);
   const [videoFallbackActive, setVideoFallbackActive] = useState(false);
   const [showEndScreen, setShowEndScreen] = useState(false);
   const [isTabHidden, setIsTabHidden] = useState(() =>
@@ -70,11 +73,36 @@ export function StoryViewer({
   }, [initialIndex, mode]);
 
   const activeCategory = categories[categoryIndex];
+  const showVolumeControl = isVideoCategory(activeCategory);
+  const effectiveVolume = isMuted ? 0 : volume;
   const slides = useMemo(
     () => (activeCategory ? buildCategorySlides(activeCategory) : []),
     [activeCategory],
   );
   const currentSlide = slides[slideIndex];
+
+  const toggleMute = useCallback(() => {
+    if (isMuted || volume === 0) {
+      const restored = lastNonZeroVolumeRef.current > 0 ? lastNonZeroVolumeRef.current : 1;
+      setVolume(restored);
+      setIsMuted(false);
+    } else {
+      lastNonZeroVolumeRef.current = volume;
+      setIsMuted(true);
+    }
+  }, [isMuted, volume]);
+
+  const handleVolumeChange = useCallback((nextVolume: number) => {
+    const clamped = Math.max(0, Math.min(1, nextVolume));
+    if (clamped <= 0) {
+      setVolume(0);
+      setIsMuted(true);
+    } else {
+      lastNonZeroVolumeRef.current = clamped;
+      setVolume(clamped);
+      setIsMuted(false);
+    }
+  }, []);
 
   const isVideoControlled =
     Boolean(currentSlide?.kind === "ranked-message" && currentSlide.hasPlayableVideo) &&
@@ -168,27 +196,32 @@ export function StoryViewer({
   // Keyboard navigation
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
+      const isRangeFocused =
+        event.target instanceof HTMLInputElement && event.target.type === "range";
+
       if (event.key === "Escape") {
         event.preventDefault();
         onClose();
       } else if (event.key === "ArrowRight") {
+        if (isRangeFocused) return;
         event.preventDefault();
         goNext();
       } else if (event.key === "ArrowLeft") {
+        if (isRangeFocused) return;
         event.preventDefault();
         goPrev();
       } else if (event.key === " " || event.code === "Space") {
         event.preventDefault();
         setIsPaused((p) => !p);
-      } else if (event.key === "m" || event.key === "M") {
+      } else if ((event.key === "m" || event.key === "M") && showVolumeControl) {
         event.preventDefault();
-        setIsMuted((m) => !m);
+        toggleMute();
       }
     }
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [goNext, goPrev, onClose]);
+  }, [goNext, goPrev, onClose, showVolumeControl, toggleMute]);
 
   // Timed auto-advance via requestAnimationFrame & next-slide asset preloading
   const elapsedRef = useRef(0);
@@ -434,16 +467,39 @@ export function StoryViewer({
             >
               {isPaused ? "▶" : "⏸"}
             </button>
-            <button
-              type="button"
-              className="story-hud-btn"
-              onClick={() => setIsMuted((m) => !m)}
-              aria-label={isMuted ? "Unmute audio" : "Mute audio"}
-              title={isMuted ? "Unmute (M)" : "Mute (M)"}
-              data-story-interactive="true"
-            >
-              {isMuted ? "🔇" : "🔊"}
-            </button>
+            {showVolumeControl && (
+              <div className="story-volume-control" data-story-interactive="true">
+                <button
+                  type="button"
+                  className="story-hud-btn story-volume-btn"
+                  onClick={toggleMute}
+                  aria-label={effectiveVolume === 0 ? "Unmute audio" : "Mute audio"}
+                  title={effectiveVolume === 0 ? "Unmute (M)" : "Mute (M)"}
+                  data-story-interactive="true"
+                >
+                  {effectiveVolume === 0 ? "🔇" : effectiveVolume < 0.5 ? "🔉" : "🔊"}
+                </button>
+                <div className="story-volume-slider-wrap">
+                  <input
+                    type="range"
+                    className="story-volume-slider"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={effectiveVolume}
+                    onChange={(event) => handleVolumeChange(Number(event.target.value))}
+                    aria-label="Volume"
+                    aria-valuetext={`${Math.round(effectiveVolume * 100)}%`}
+                    style={
+                      {
+                        "--volume-pct": `${Math.round(effectiveVolume * 100)}%`,
+                      } as React.CSSProperties
+                    }
+                    data-story-interactive="true"
+                  />
+                </div>
+              </div>
+            )}
             <button
               type="button"
               className="story-hud-btn story-hud-close"
@@ -476,6 +532,7 @@ export function StoryViewer({
             slide={currentSlide}
             isPaused={effectivelyPaused}
             isMuted={isMuted}
+            volume={volume}
             onAutoplayMutedFallback={handleAutoplayMutedFallback}
             onVideoProgress={handleVideoProgress}
             onVideoEnded={handleVideoEnded}
