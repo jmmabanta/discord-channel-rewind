@@ -395,6 +395,10 @@ export function StoryViewer({
     setIsPaused(false);
   }, []);
 
+  const handleTogglePause = useCallback(() => {
+    setIsPaused((p) => !p);
+  }, []);
+
   if (!activeCategory || !currentSlide) {
     return null;
   }
@@ -513,6 +517,7 @@ export function StoryViewer({
             onVideoEnded={handleVideoEnded}
             onVideoError={handleVideoError}
             onVideoSelect={handleVideoSelect}
+            onTogglePause={handleTogglePause}
           />
 
           <button

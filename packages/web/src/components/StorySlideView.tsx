@@ -24,6 +24,7 @@ interface StorySlideViewProps {
   onVideoEnded: () => void;
   onVideoError: () => void;
   onVideoSelect?: () => void;
+  onTogglePause?: () => void;
 }
 
 function StoryReactions({ message }: { message: RewindMessage }) {
@@ -189,6 +190,7 @@ export function StorySlideView({
   onVideoEnded,
   onVideoError,
   onVideoSelect,
+  onTogglePause,
 }: StorySlideViewProps) {
   const [activeVideoPos, setActiveVideoPos] = useState(0);
   const [selectionToken, setSelectionToken] = useState(0);
@@ -341,6 +343,14 @@ export function StorySlideView({
     onVideoSelect?.();
   };
 
+  const handleVideoCellActivate = (isActive: boolean, playablePos: number) => {
+    if (isActive) {
+      onTogglePause?.();
+    } else if (totalPlayable > 1 && playablePos >= 0) {
+      handleSelectVideo(playablePos);
+    }
+  };
+
   const handleItemVideoError = (itemIdx: number) => {
     setFailedVideoIndices((prev) => {
       if (prev.has(itemIdx)) return prev;
@@ -391,24 +401,25 @@ export function StorySlideView({
                 <div
                   key={`${message.id}-video-${idx}`}
                   className="story-media-cell"
+                  data-video-playable="true"
                   data-video-active={isSelectable ? String(isActive) : undefined}
-                  data-story-interactive={isSelectable ? "true" : undefined}
-                  role={isSelectable ? "button" : undefined}
-                  tabIndex={isSelectable ? 0 : undefined}
+                  data-story-interactive="true"
+                  role="button"
+                  tabIndex={0}
                   aria-label={
-                    isSelectable ? `Play video ${playablePos + 1} of ${totalPlayable}` : undefined
+                    isActive
+                      ? isPaused
+                        ? "Play video"
+                        : "Pause video"
+                      : `Play video ${playablePos + 1} of ${totalPlayable}`
                   }
-                  onClick={isSelectable ? () => handleSelectVideo(playablePos) : undefined}
-                  onKeyDown={
-                    isSelectable
-                      ? (event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            handleSelectVideo(playablePos);
-                          }
-                        }
-                      : undefined
-                  }
+                  onClick={() => handleVideoCellActivate(isActive, playablePos)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      handleVideoCellActivate(isActive, playablePos);
+                    }
+                  }}
                 >
                   <StoryVideoPlayer
                     src={playableSrc}
@@ -422,6 +433,11 @@ export function StorySlideView({
                     onVideoEnded={handleSequenceEnded}
                     onVideoError={() => handleItemVideoError(idx)}
                   />
+                  {isActive && isPaused && (
+                    <span className="story-video-paused-badge" aria-hidden="true">
+                      ▶
+                    </span>
+                  )}
                 </div>
               );
             }
