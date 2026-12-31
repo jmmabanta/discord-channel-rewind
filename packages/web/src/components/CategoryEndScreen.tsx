@@ -36,11 +36,6 @@ export function CategoryEndScreen({
         <h2 className="story-end-title">
           {isPlayAllComplete ? `Rewind ${year} Complete!` : `That's a wrap on ${meta.shortTitle}`}
         </h2>
-        <p className="story-end-desc">
-          {isPlayAllComplete
-            ? "You made it through every category from the year."
-            : category.description}
-        </p>
 
         <div className="story-end-actions">
           <button
