@@ -7,8 +7,9 @@ import {
   formatStoryHash,
   getFirstPlayableCategoryIndex,
   getNextPlayableCategoryIndex,
+  getPlayableVideoSrc,
   getPrevPlayableCategoryIndex,
-  hasPlayableLocalVideo,
+  hasPlayableVideo,
   INTRO_SLIDE_DURATION_MS,
   parseStoryHash,
 } from "./storyEngine.js";
@@ -119,23 +120,40 @@ describe("storyEngine", () => {
     expect(computePictureDurationMs(longCaption)).toBe(8000);
   });
 
-  it("detects playable local video only when localPath is present", () => {
+  it("detects playable local and remote videos while ignoring .invalid placeholders", () => {
     const localVideo = makeMessage({
       mediaType: "video",
-      mediaItems: [{ url: "https://cdn.example/v.mp4", localPath: "./media/v.mp4" }],
+      mediaItems: [{ url: "https://example.invalid/v.mp4", localPath: "./media/v.mp4" }],
+    });
+    const remoteVideo = makeMessage({
+      mediaType: "video",
+      mediaItems: [
+        {
+          url: "https://assets.mixkit.co/videos/1164/1164-720.mp4",
+          contentType: "video/mp4",
+          filename: "waves.mp4",
+        },
+      ],
     });
     const placeholderVideo = makeMessage({
       mediaType: "video",
-      mediaItems: [{ url: "https://cdn.example/v.mp4" }],
+      mediaItems: [{ url: "https://example.invalid/v.mp4" }],
     });
     const pictureMsg = makeMessage({
       mediaType: "picture",
       mediaItems: [{ url: "https://cdn.example/p.png", localPath: "./media/p.png" }],
     });
 
-    expect(hasPlayableLocalVideo(localVideo)).toBe(true);
-    expect(hasPlayableLocalVideo(placeholderVideo)).toBe(false);
-    expect(hasPlayableLocalVideo(pictureMsg)).toBe(false);
+    expect(getPlayableVideoSrc(localVideo.mediaItems[0]!)).toBe("./media/v.mp4");
+    expect(getPlayableVideoSrc(remoteVideo.mediaItems[0]!)).toBe(
+      "https://assets.mixkit.co/videos/1164/1164-720.mp4",
+    );
+    expect(getPlayableVideoSrc(placeholderVideo.mediaItems[0]!)).toBeUndefined();
+
+    expect(hasPlayableVideo(localVideo)).toBe(true);
+    expect(hasPlayableVideo(remoteVideo)).toBe(true);
+    expect(hasPlayableVideo(placeholderVideo)).toBe(false);
+    expect(hasPlayableVideo(pictureMsg)).toBe(false);
   });
 
   it("parses and formats URL hashes", () => {

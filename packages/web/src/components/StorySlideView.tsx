@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
-import type { MediaItem, RewindMessage } from "@rewind/core";
-import { getCategoryDisplayMeta, type StorySlide } from "../story/storyEngine";
+import { useEffect, useRef, useState } from "react";
+import { classifyMediaItem, type MediaItem, type RewindMessage } from "@rewind/core";
+import { getCategoryDisplayMeta, getPlayableVideoSrc, type StorySlide } from "../story/storyEngine";
 import {
   AuthorAvatar,
   formatTimestamp,
@@ -53,7 +53,7 @@ interface StoryVideoPlayerProps {
   src: string;
   isPaused: boolean;
   isMuted: boolean;
-  isPrimary: boolean;
+  isActive: boolean;
   onAutoplayMutedFallback: () => void;
   onVideoProgress: (ratio: number) => void;
   onVideoEnded: () => void;
@@ -64,7 +64,7 @@ function StoryVideoPlayer({
   src,
   isPaused,
   isMuted,
-  isPrimary,
+  isActive,
   onAutoplayMutedFallback,
   onVideoProgress,
   onVideoEnded,
@@ -82,9 +82,13 @@ function StoryVideoPlayer({
     const video = videoRef.current;
     if (!video) return;
 
-    if (isPaused) {
+    if (!isActive || isPaused) {
       video.pause();
       return;
+    }
+
+    if (video.ended) {
+      video.currentTime = 0;
     }
 
     const playPromise = video.play();
@@ -94,16 +98,14 @@ function StoryVideoPlayer({
           video.muted = true;
           onAutoplayMutedFallback();
           void video.play().catch(() => {
-            if (isPrimary) {
-              onVideoError();
-            }
+            onVideoError();
           });
-        } else if (isPrimary) {
+        } else {
           onVideoError();
         }
       });
     }
-  }, [isPaused, isPrimary, onAutoplayMutedFallback, onVideoError, src]);
+  }, [isActive, isPaused, onAutoplayMutedFallback, onVideoError, src]);
 
   return (
     <video
@@ -111,26 +113,23 @@ function StoryVideoPlayer({
       className="story-media-video"
       src={src}
       playsInline
-      autoPlay
+      preload="metadata"
       muted={isMuted}
       controls={false}
       onTimeUpdate={(event) => {
-        if (!isPrimary) return;
+        if (!isActive) return;
         const el = event.currentTarget;
         if (Number.isFinite(el.duration) && el.duration > 0) {
           onVideoProgress(Math.min(1, Math.max(0, el.currentTime / el.duration)));
         }
       }}
       onEnded={() => {
-        if (isPrimary) {
-          onVideoProgress(1);
+        if (isActive) {
           onVideoEnded();
         }
       }}
       onError={() => {
-        if (isPrimary) {
-          onVideoError();
-        }
+        onVideoError();
       }}
     />
   );
@@ -170,6 +169,8 @@ export function StorySlideView({
   onVideoEnded,
   onVideoError,
 }: StorySlideViewProps) {
+  const [activeVideoPos, setActiveVideoPos] = useState(0);
+  const [failedVideoIndices, setFailedVideoIndices] = useState<Set<number>>(() => new Set());
   const meta = getCategoryDisplayMeta(slide.category);
 
   if (slide.kind === "category-intro") {
@@ -278,9 +279,50 @@ export function StorySlideView({
   }
 
   const ambientImageUrl = findPrimaryPictureUrl(message.mediaItems, message.mediaType);
-  const firstLocalVideoIdx = message.mediaItems.findIndex(
-    (m) => message.mediaType === "video" && Boolean(m.localPath),
-  );
+  const playableVideoIndices: number[] = [];
+  if (message.mediaType === "video") {
+    message.mediaItems.forEach((m, idx) => {
+      const kind = classifyMediaItem(m);
+      const isVid = kind === "video" || kind === "other";
+      if (isVid && getPlayableVideoSrc(m) && !failedVideoIndices.has(idx)) {
+        playableVideoIndices.push(idx);
+      }
+    });
+  }
+
+  const totalPlayable = playableVideoIndices.length;
+  const clampedPos = totalPlayable > 0 ? Math.min(activeVideoPos, totalPlayable - 1) : -1;
+  const activeItemIdx = clampedPos >= 0 ? playableVideoIndices[clampedPos] : -1;
+
+  const handleSequenceProgress = (ratio: number) => {
+    if (totalPlayable <= 0 || clampedPos < 0) return;
+    onVideoProgress((clampedPos + ratio) / totalPlayable);
+  };
+
+  const handleSequenceEnded = () => {
+    if (totalPlayable <= 0 || clampedPos < 0) return;
+    if (clampedPos + 1 < totalPlayable) {
+      const nextPos = clampedPos + 1;
+      setActiveVideoPos(nextPos);
+      onVideoProgress(nextPos / totalPlayable);
+    } else {
+      onVideoProgress(1);
+      onVideoEnded();
+    }
+  };
+
+  const handleItemVideoError = (itemIdx: number) => {
+    setFailedVideoIndices((prev) => {
+      if (prev.has(itemIdx)) return prev;
+      const next = new Set(prev);
+      next.add(itemIdx);
+      const remaining = playableVideoIndices.filter((i) => !next.has(i));
+      if (remaining.length === 0) {
+        onVideoError();
+      }
+      return next;
+    });
+  };
 
   return (
     <div className={`story-slide story-slide-media ${meta.themeClass}`}>
@@ -308,18 +350,26 @@ export function StorySlideView({
           }
 
           if (message.mediaType === "video") {
-            if (mediaItem.localPath) {
+            const playableSrc = failedVideoIndices.has(idx)
+              ? undefined
+              : getPlayableVideoSrc(mediaItem);
+            if (playableSrc) {
+              const isActive = idx === activeItemIdx;
               return (
-                <div key={`${message.id}-video-${idx}`} className="story-media-cell">
+                <div
+                  key={`${message.id}-video-${idx}`}
+                  className="story-media-cell"
+                  data-video-active={totalPlayable > 1 ? String(isActive) : undefined}
+                >
                   <StoryVideoPlayer
-                    src={mediaItem.localPath}
+                    src={playableSrc}
                     isPaused={isPaused}
                     isMuted={isMuted}
-                    isPrimary={idx === firstLocalVideoIdx}
+                    isActive={isActive}
                     onAutoplayMutedFallback={onAutoplayMutedFallback}
-                    onVideoProgress={onVideoProgress}
-                    onVideoEnded={onVideoEnded}
-                    onVideoError={onVideoError}
+                    onVideoProgress={handleSequenceProgress}
+                    onVideoEnded={handleSequenceEnded}
+                    onVideoError={() => handleItemVideoError(idx)}
                   />
                 </div>
               );

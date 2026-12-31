@@ -635,6 +635,16 @@ body,
   justify-content: center;
 }
 
+.story-media-cell[data-video-active="false"] {
+  opacity: 0.55;
+  transition: opacity 0.25s ease;
+}
+
+.story-media-cell[data-video-active="true"] {
+  opacity: 1;
+  transition: opacity 0.25s ease;
+}
+
 .story-media-image,
 .story-media-video {
   width: 100%;

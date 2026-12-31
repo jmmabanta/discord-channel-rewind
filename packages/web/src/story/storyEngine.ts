@@ -1,8 +1,10 @@
-import type {
-  CategoryResult,
-  RankedMessageItem,
-  RewindMessage,
-  SenderSpotlightItem,
+import {
+  classifyMediaItem,
+  type CategoryResult,
+  type MediaItem,
+  type RankedMessageItem,
+  type RewindMessage,
+  type SenderSpotlightItem,
 } from "@rewind/core";
 
 export type StorySlide =
@@ -72,11 +74,44 @@ export function computePictureDurationMs(caption: string): number {
   return Math.min(8000, 6000 + (words - 25) * 60);
 }
 
-export function hasPlayableLocalVideo(message: RewindMessage): boolean {
+export function getPlayableVideoSrc(item: MediaItem): string | undefined {
+  const localPath = item.localPath?.trim();
+  if (localPath) {
+    return localPath;
+  }
+
+  const rawUrl = item.url?.trim();
+  if (!rawUrl) {
+    return undefined;
+  }
+
+  if (rawUrl.startsWith("/") || rawUrl.startsWith("./") || rawUrl.startsWith("../")) {
+    return rawUrl;
+  }
+
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return undefined;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === "example.invalid" || host.endsWith(".invalid")) {
+      return undefined;
+    }
+    return rawUrl;
+  } catch {
+    return undefined;
+  }
+}
+
+export function hasPlayableVideo(message: RewindMessage): boolean {
   if (message.mediaType !== "video") {
     return false;
   }
-  return message.mediaItems.some((item) => Boolean(item.localPath));
+  return message.mediaItems.some((item) => {
+    const kind = classifyMediaItem(item);
+    return (kind === "video" || kind === "other") && Boolean(getPlayableVideoSrc(item));
+  });
 }
 
 export function buildCategorySlides(category: CategoryResult): StorySlide[] {
@@ -105,7 +140,7 @@ export function buildCategorySlides(category: CategoryResult): StorySlide[] {
     const itemSlides: StorySlide[] = reversed.map((item) => {
       const { message } = item;
       const isVideo = message.mediaType === "video";
-      const hasPlayableVideo = isVideo && hasPlayableLocalVideo(message);
+      const hasPlayable = isVideo && hasPlayableVideo(message);
       let durationMs: number;
       if (isVideo) {
         durationMs = VIDEO_FALLBACK_DURATION_MS;
@@ -122,7 +157,7 @@ export function buildCategorySlides(category: CategoryResult): StorySlide[] {
         item,
         totalItems,
         durationMs,
-        hasPlayableVideo,
+        hasPlayableVideo: hasPlayable,
       };
     });
 
@@ -210,12 +245,12 @@ function findPreviewImageUrl(category: CategoryResult): string | undefined {
     return undefined;
   }
   for (const entry of category.items) {
-    if (entry.message.mediaType !== "picture") {
-      continue;
-    }
-    const firstMedia = entry.message.mediaItems[0];
-    if (firstMedia) {
-      return firstMedia.localPath ?? firstMedia.url;
+    const firstImage = entry.message.mediaItems.find((item) => {
+      const kind = classifyMediaItem(item);
+      return kind === "picture" || (kind === "other" && entry.message.mediaType === "picture");
+    });
+    if (firstImage) {
+      return firstImage.localPath ?? firstImage.url;
     }
   }
   return undefined;

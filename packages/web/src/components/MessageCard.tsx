@@ -1,5 +1,6 @@
 import { useState } from "react";
-import type { MediaItem, RewindMessage } from "@rewind/core";
+import { classifyMediaItem, type MediaItem, type RewindMessage } from "@rewind/core";
+import { getPlayableVideoSrc } from "../story/storyEngine";
 
 const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -34,9 +35,10 @@ export function getRankClass(rank: number): string {
 }
 
 export function isImageItem(item: MediaItem, mediaType: RewindMessage["mediaType"]): boolean {
-  if (item.contentType?.toLowerCase().startsWith("image/")) return true;
-  if (mediaType === "picture") return true;
-  return /\.(png|jpe?g|gif|webp|avif|bmp)(?:$|\?)/i.test(item.filename ?? item.url);
+  const kind = classifyMediaItem(item);
+  if (kind === "picture") return true;
+  if (kind === "video") return false;
+  return mediaType === "picture";
 }
 
 export function AuthorAvatar({
@@ -114,8 +116,13 @@ export function MessageCard({
       {message.mediaItems.length > 0 && (
         <div className="message-media-list">
           {message.mediaItems.map((item, idx) => {
+            const kind = classifyMediaItem(item);
+            const isPicture =
+              kind === "picture" || (kind === "other" && message.mediaType === "picture");
+            const isVideo = kind === "video" || (kind === "other" && message.mediaType === "video");
             const src = item.localPath ?? item.url;
-            if (isImageItem(item, message.mediaType)) {
+
+            if (isPicture) {
               return (
                 <a
                   key={`${message.id}-media-${idx}`}
@@ -135,15 +142,16 @@ export function MessageCard({
               );
             }
 
-            if (message.mediaType === "video") {
-              if (item.localPath) {
+            if (isVideo) {
+              const playableSrc = getPlayableVideoSrc(item);
+              if (playableSrc) {
                 return (
                   <video
                     key={`${message.id}-video-${idx}`}
                     className="media-video"
                     controls
                     preload="metadata"
-                    src={item.localPath}
+                    src={playableSrc}
                     data-story-interactive="true"
                   />
                 );
