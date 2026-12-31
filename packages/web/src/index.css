@@ -806,6 +806,35 @@ body,
   gap: 0.75rem;
 }
 
+.story-quote-card .story-author-group {
+  gap: 0.9rem;
+}
+
+.story-quote-card .rank-badge {
+  min-width: 2.75rem;
+  height: 2.2rem;
+  padding: 0 0.75rem;
+  font-size: 1.05rem;
+}
+
+.story-quote-card .avatar {
+  width: 52px;
+  height: 52px;
+  font-size: 1.15rem;
+}
+
+.story-quote-card .message-author-meta {
+  gap: 0.2rem;
+}
+
+.story-quote-card .message-author-name {
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+}
+
+.story-quote-card .message-timestamp {
+  font-size: clamp(0.84rem, 1.4vw, 0.96rem);
+}
+
 .story-quote-body {
   flex: 1;
   display: flex;
@@ -1283,6 +1312,23 @@ body,
   .story-quote-card {
     width: 92vw;
     max-width: 92vw;
+  }
+
+  .story-quote-card .story-author-group {
+    gap: 0.65rem;
+  }
+
+  .story-quote-card .rank-badge {
+    min-width: 2.35rem;
+    height: 1.9rem;
+    padding: 0 0.6rem;
+    font-size: 0.92rem;
+  }
+
+  .story-quote-card .avatar {
+    width: 42px;
+    height: 42px;
+    font-size: 0.95rem;
   }
 
   .story-sender-container {
