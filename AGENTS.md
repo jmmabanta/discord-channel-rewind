@@ -13,14 +13,22 @@
 Use the root startup script to avoid typing full `devcontainer` commands:
 
 ```bash
-# Start devcontainer, generate sample data if missing, and launch Vite (http://localhost:5173)
+# Start devcontainer and launch Vite (http://localhost:5173)
 ./start.sh
 
-# Regenerate sample data and launch Vite
+# Regenerate sample data and launch Vite (http://localhost:5173/?r=sample)
 ./start.sh sample
 
-# Run live collector (requires DISCORD_BOT_TOKEN and DISCORD_CHANNEL_ID in .env)
+# Verify Discord Bot token, channel permissions, and Message Content intent
+./start.sh check-bot
+
+# Run live collector CLI (requires DISCORD_BOT_TOKEN and DISCORD_CHANNEL_ID in .env)
 ./start.sh collect
+./start.sh collect --refresh      # full year re-scan
+./start.sh collect --from-cache   # rebuild snapshot from local .cache/
+
+# Launch Vite + local /generate-rewind Discord bot together
+./start.sh live
 
 # Run all Definition of Done checks (build, typecheck, lint, format:check, test)
 ./start.sh check
@@ -68,14 +76,16 @@ devcontainer exec --docker-path podman --workspace-folder . pnpm dev
 
 ## File & Module Ownership
 
-| Path                                                                                                               | Responsibility                                                                                                                     |
-| ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `.devcontainer/`                                                                                                   | Podman-compatible devcontainer definition and container tooling                                                                    |
-| `start.sh`                                                                                                         | Host convenience script wrapping Podman `devcontainer up`/`exec` for dev, sample, collect, check, and arbitrary commands           |
-| `core/`                                                                                                            | Shared domain types (`RewindSnapshot`, `RewindMessage`), exclusive media classifier, tie-breaker, and pluggable `CategoryRegistry` |
-| `collector/`                                                                                                       | Official Discord REST API collector CLI, env config validation, snapshot writer, and winning media downloader                      |
-| `web/`                                                                                                             | Static Vite + React slideshow website consuming `rewind.json` and downloaded media assets                                          |
-| Root config (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.mjs`, `vitest.config.ts`) | Workspace orchestration, strict TypeScript defaults, linting, formatting, and test runner                                          |
+| Path                                                                                                               | Responsibility                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `.devcontainer/`                                                                                                   | Podman-compatible devcontainer definition and container tooling                                                                         |
+| `start.sh`                                                                                                         | Host convenience script wrapping Podman `devcontainer up`/`exec` for dev, sample, collect, check, and arbitrary commands                |
+| `core/`                                                                                                            | Shared domain types (`RewindSnapshot`, `RewindMessage`), media classifier, tie-breaker, Discord markdown parser, and `CategoryRegistry` |
+| `collector/`                                                                                                       | Reusable Discord REST API collector library & CLI, resumable NDJSON `.cache/`, preflight verifier, and small winning asset downloader   |
+| `bot/`                                                                                                             | Official `discord.js` Gateway bot handling `/generate-rewind` slash commands and replying with unlisted `/?r=<token>` Rewind links      |
+| `web/`                                                                                                             | Static Vite + React unlisted-link slideshow website consuming `web/public/data/rewinds/<token>/rewind.json` and local assets            |
+| `docs/DISCORD_BOT_SETUP.md`                                                                                        | Step-by-step Discord Developer Portal bot setup, Message Content Intent, OAuth2 invite, and local `.env` instructions                   |
+| Root config (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.mjs`, `vitest.config.ts`) | Workspace orchestration, strict TypeScript defaults, linting, formatting, and test runner                                               |
 
 ## "Never Do" Boundaries
 

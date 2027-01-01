@@ -2,7 +2,6 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SNAPSHOT_FILE="$ROOT_DIR/web/public/data/rewind.json"
 
 DEVCONTAINER_BIN=""
 
@@ -33,10 +32,14 @@ dc_exec() {
   "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" "$@"
 }
 
-ensure_core_built() {
+ensure_deps_built() {
   if [ ! -d "$ROOT_DIR/core/dist" ]; then
     echo "Building @rewind/core..."
     dc_exec pnpm --filter @rewind/core build
+  fi
+  if [ ! -d "$ROOT_DIR/collector/dist" ]; then
+    echo "Building @rewind/collector..."
+    dc_exec pnpm --filter @rewind/collector build
   fi
 }
 
@@ -45,12 +48,15 @@ usage() {
 Usage: ./start.sh [command]
 
 Commands:
-  dev       Start devcontainer, generate sample data if missing, and launch Vite (default)
-  sample    Start devcontainer, regenerate sample data, and launch Vite
-  collect   Start devcontainer and run the live Discord collector (pnpm collect)
-  check     Start devcontainer and run build, typecheck, lint, format:check, and test
-  exec ...  Run an arbitrary command inside the devcontainer (e.g. ./start.sh exec pnpm test)
-  -h, --help  Show this help message
+  dev          Start devcontainer and launch Vite (http://localhost:5173) (default)
+  sample       Generate sample snapshot (?r=sample) and launch Vite
+  check-bot    Verify Discord Bot token, channel permissions, and Message Content intent
+  collect ...  Run one-off live Discord CLI collector (passes extra flags like --refresh, --from-cache)
+  bot          Start the local /generate-rewind Discord bot only
+  live         Start Vite web server AND the /generate-rewind Discord bot together
+  check        Run build, typecheck, lint, format:check, and test inside devcontainer
+  exec ...     Run an arbitrary command inside the devcontainer (e.g. ./start.sh exec pnpm test)
+  -h, --help   Show this help message
 EOF
 }
 
@@ -70,26 +76,47 @@ main() {
   case "$cmd" in
     dev)
       dc_up
-      ensure_core_built
-      if [ ! -f "$SNAPSHOT_FILE" ]; then
-        echo "No snapshot found at web/public/data/rewind.json; generating sample data..."
-        dc_exec pnpm --filter @rewind/collector start -- --sample
-      fi
+      ensure_deps_built
       echo "Starting Vite dev server at http://localhost:5173 ..."
+      if [ -f "$ROOT_DIR/web/public/data/rewinds/sample/rewind.json" ]; then
+        echo "Sample Rewind available at: http://localhost:5173/?r=sample"
+      fi
       exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm dev
       ;;
     sample)
       dc_up
-      ensure_core_built
+      ensure_deps_built
       echo "Generating sample snapshot..."
       dc_exec pnpm --filter @rewind/collector start -- --sample
-      echo "Starting Vite dev server at http://localhost:5173 ..."
+      echo "Starting Vite dev server at http://localhost:5173/?r=sample ..."
       exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm dev
       ;;
-    collect)
+    check-bot)
       dc_up
-      ensure_core_built
-      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm collect
+      ensure_deps_built
+      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm check:bot
+      ;;
+    collect)
+      shift
+      dc_up
+      ensure_deps_built
+      if [ "$#" -gt 0 ]; then
+        exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm collect -- "$@"
+      else
+        exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm collect
+      fi
+      ;;
+    bot)
+      dc_up
+      ensure_deps_built
+      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm bot
+      ;;
+    live)
+      dc_up
+      ensure_deps_built
+      echo "Starting Vite (http://localhost:5173) and /generate-rewind Discord Bot..."
+      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" \
+        bash -c 'trap "kill 0" EXIT INT TERM; pnpm dev & pnpm bot & wait'
       ;;
     check)
       dc_up
