@@ -25,6 +25,11 @@ describe("computeDragOffset", () => {
   it("rubber-bands backward drags when there is no previous slide", () => {
     expect(computeDragOffset(100, false)).toBeCloseTo(35);
   });
+
+  it("rubber-bands forward drags when there is no next slide while allowing backward drags", () => {
+    expect(computeDragOffset(-100, true, false)).toBeCloseTo(-35);
+    expect(computeDragOffset(100, true, false)).toBe(100);
+  });
 });
 
 describe("getSwipeTransform", () => {

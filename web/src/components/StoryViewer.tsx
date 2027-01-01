@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import type { CategoryResult } from "@rewind/core";
 import {
@@ -11,6 +19,7 @@ import {
   MISSING_MEDIA_DURATION_MS,
   type StorySlide,
 } from "../story/storyEngine";
+import { createInitialStoryPlaybackState, storyPlaybackReducer } from "../story/storyPlayback";
 import { computeAdaptiveDeltaMs, preloadSlideAssets } from "../story/slidePreloader";
 import {
   classifyPointerGesture,
@@ -84,41 +93,38 @@ export function StoryViewer({
     return first >= 0 ? first : 0;
   }, [categories, initialCategoryId, mode]);
 
-  const [categoryIndex, setCategoryIndex] = useState(initialIndex);
-  const [slideIndex, setSlideIndex] = useState(0);
-  const [progress, setProgress] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const [playback, dispatch] = useReducer(
+    storyPlaybackReducer,
+    initialIndex,
+    createInitialStoryPlaybackState,
+  );
   const [isHolding, setIsHolding] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(1);
   const lastNonZeroVolumeRef = useRef(1);
-  const [videoFallbackActive, setVideoFallbackActive] = useState(false);
-  const [allMediaUnavailable, setAllMediaUnavailable] = useState(false);
-  const [showEndScreen, setShowEndScreen] = useState(false);
   const [isTabHidden, setIsTabHidden] = useState(() =>
     typeof document !== "undefined" ? document.hidden : false,
   );
 
-  // Reset when route switches to a different category or mode
+  // Reset when route switches to a different category or mode (skip initial mount)
+  const prevRouteRef = useRef({ initialIndex, mode });
   useEffect(() => {
-    setCategoryIndex(initialIndex);
-    setSlideIndex(0);
-    setProgress(0);
-    setShowEndScreen(false);
-    setVideoFallbackActive(false);
-    setAllMediaUnavailable(false);
-    setIsPaused(false);
+    if (prevRouteRef.current.initialIndex === initialIndex && prevRouteRef.current.mode === mode) {
+      return;
+    }
+    prevRouteRef.current = { initialIndex, mode };
+    dispatch({ type: "reset", initialIndex });
   }, [initialIndex, mode]);
 
-  const activeCategory = categories[categoryIndex];
+  const activeCategory = categories[playback.categoryIndex];
   const showVolumeControl = isVideoCategory(activeCategory);
   const effectiveVolume = isMuted ? 0 : volume;
   const slides = useMemo(
     () => (activeCategory ? buildCategorySlides(activeCategory) : []),
     [activeCategory],
   );
-  const currentSlide = slides[slideIndex];
+  const currentSlide = slides[playback.slideIndex];
 
   const toggleMute = useCallback(() => {
     if (isMuted || volume === 0) {
@@ -145,87 +151,39 @@ export function StoryViewer({
 
   const isVideoControlled =
     Boolean(currentSlide?.kind === "ranked-message" && currentSlide.hasPlayableVideo) &&
-    !videoFallbackActive &&
-    !allMediaUnavailable;
+    !playback.videoFallbackActive &&
+    !playback.allMediaUnavailable;
 
-  const effectivelyPaused = isPaused || isHolding || isDragging || isTabHidden || showEndScreen;
+  const effectivelyPaused =
+    playback.isPaused || isHolding || isDragging || isTabHidden || playback.showEndScreen;
 
   const goNext = useCallback(() => {
-    setVideoFallbackActive(false);
-    setAllMediaUnavailable(false);
-    if (showEndScreen) {
-      return;
-    }
-
-    if (slideIndex + 1 < slides.length) {
-      setSlideIndex((i) => i + 1);
-      setProgress(0);
-      return;
-    }
-
-    if (mode === "play-all") {
-      const nextCatIdx = getNextPlayableCategoryIndex(categories, categoryIndex);
-      if (nextCatIdx >= 0) {
-        setCategoryIndex(nextCatIdx);
-        setSlideIndex(0);
-        setProgress(0);
-        return;
-      }
-    }
-
-    setProgress(1);
-    setShowEndScreen(true);
-  }, [categories, categoryIndex, mode, showEndScreen, slideIndex, slides.length]);
+    dispatch({
+      type: "next",
+      context: { categories, mode, currentSlideCount: slides.length },
+    });
+  }, [categories, mode, slides.length]);
 
   const goPrev = useCallback(() => {
-    setVideoFallbackActive(false);
-    setAllMediaUnavailable(false);
-    if (showEndScreen) {
-      setShowEndScreen(false);
-      setProgress(0);
-      return;
-    }
+    dispatch({
+      type: "prev",
+      context: { categories, mode, currentSlideCount: slides.length },
+    });
+  }, [categories, mode, slides.length]);
 
-    if (slideIndex > 0) {
-      setSlideIndex((i) => i - 1);
-      setProgress(0);
-      return;
-    }
-
-    if (mode === "play-all") {
-      const prevCatIdx = getPrevPlayableCategoryIndex(categories, categoryIndex);
-      if (prevCatIdx >= 0) {
-        const prevCat = categories[prevCatIdx];
-        const prevSlides = prevCat ? buildCategorySlides(prevCat) : [];
-        setCategoryIndex(prevCatIdx);
-        setSlideIndex(Math.max(0, prevSlides.length - 1));
-        setProgress(0);
-        return;
-      }
-    }
-
-    setProgress(0);
-  }, [categories, categoryIndex, mode, showEndScreen, slideIndex]);
-
-  const jumpToSlide = useCallback((targetIndex: number) => {
-    setShowEndScreen(false);
-    setVideoFallbackActive(false);
-    setAllMediaUnavailable(false);
-    setSlideIndex(targetIndex);
-    setProgress(0);
-  }, []);
+  const jumpToSlide = useCallback(
+    (targetIndex: number) => {
+      dispatch({
+        type: "jump",
+        targetIndex,
+        currentSlideCount: slides.length,
+      });
+    },
+    [slides.length],
+  );
 
   const handleReplay = useCallback(() => {
-    setShowEndScreen(false);
-    setVideoFallbackActive(false);
-    setAllMediaUnavailable(false);
-    setIsPaused(false);
-    if (mode === "play-all") {
-      const firstIdx = getFirstPlayableCategoryIndex(categories);
-      setCategoryIndex(firstIdx >= 0 ? firstIdx : 0);
-    }
-    setSlideIndex(0);
-    setProgress(0);
+    dispatch({ type: "replay", categories, mode });
   }, [categories, mode]);
 
   // Tab visibility listener
@@ -241,7 +199,7 @@ export function StoryViewer({
   useEffect(() => {
     function handleWindowBlur() {
       if (!isVideoControlled && document.activeElement instanceof HTMLIFrameElement) {
-        setIsPaused(true);
+        dispatch({ type: "set-paused", paused: true });
       }
     }
     window.addEventListener("blur", handleWindowBlur);
@@ -267,8 +225,9 @@ export function StoryViewer({
         event.preventDefault();
         animateToSlideRef.current("prev");
       } else if (event.key === " " || event.code === "Space") {
+        if (playback.showEndScreen) return;
         event.preventDefault();
-        setIsPaused((p) => !p);
+        dispatch({ type: "toggle-pause" });
       } else if ((event.key === "m" || event.key === "M") && showVolumeControl) {
         event.preventDefault();
         toggleMute();
@@ -277,7 +236,7 @@ export function StoryViewer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, showVolumeControl, toggleMute]);
+  }, [onClose, playback.showEndScreen, showVolumeControl, toggleMute]);
 
   // Timed auto-advance via requestAnimationFrame & next-slide asset preloading
   const elapsedRef = useRef(0);
@@ -293,13 +252,13 @@ export function StoryViewer({
     pendingVideoAdvanceRef.current = false;
 
     const nextSlidesToPreload: StorySlide[] = [];
-    if (slideIndex + 1 < slides.length) {
-      const nextSlide = slides[slideIndex + 1];
+    if (playback.slideIndex + 1 < slides.length) {
+      const nextSlide = slides[playback.slideIndex + 1];
       if (nextSlide) {
         nextSlidesToPreload.push(nextSlide);
       }
     } else if (mode === "play-all") {
-      const nextCatIdx = getNextPlayableCategoryIndex(categories, categoryIndex);
+      const nextCatIdx = getNextPlayableCategoryIndex(categories, playback.categoryIndex);
       const nextCat = nextCatIdx >= 0 ? categories[nextCatIdx] : undefined;
       if (nextCat) {
         const nextCatSlides = buildCategorySlides(nextCat);
@@ -331,18 +290,19 @@ export function StoryViewer({
       cancelled = true;
       handle.cancel();
     };
-  }, [categories, categoryIndex, mode, slideIndex, slides]);
+  }, [categories, mode, playback.categoryIndex, playback.slideIndex, slides]);
 
   useEffect(() => {
     elapsedRef.current = 0;
-  }, [categoryIndex, slideIndex, videoFallbackActive, allMediaUnavailable]);
+    pendingVideoAdvanceRef.current = false;
+  }, [playback.slideVisitId, playback.videoFallbackActive, playback.allMediaUnavailable]);
 
   useEffect(() => {
     if (!currentSlide || effectivelyPaused || isVideoControlled) {
       return;
     }
 
-    const durationMs = allMediaUnavailable
+    const durationMs = playback.allMediaUnavailable
       ? MISSING_MEDIA_DURATION_MS
       : Math.max(1000, currentSlide.durationMs);
     let rafId = 0;
@@ -355,7 +315,7 @@ export function StoryViewer({
       const effectiveDt = computeAdaptiveDeltaMs(dt, currentRatio, nextSlideReadyRef.current);
       elapsedRef.current += effectiveDt;
       const ratio = Math.min(1, elapsedRef.current / durationMs);
-      setProgress(ratio);
+      dispatch({ type: "set-progress", progress: ratio });
 
       if (ratio >= 1 && nextSlideReadyRef.current) {
         goNext();
@@ -366,7 +326,14 @@ export function StoryViewer({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [allMediaUnavailable, currentSlide, effectivelyPaused, goNext, isVideoControlled]);
+  }, [
+    currentSlide,
+    effectivelyPaused,
+    goNext,
+    isVideoControlled,
+    playback.allMediaUnavailable,
+    playback.slideVisitId,
+  ]);
 
   // Pointer hold-to-pause, left/right tap zones, and horizontal swipe navigation
   const holdTimerRef = useRef<number | null>(null);
@@ -393,9 +360,10 @@ export function StoryViewer({
   }, [goPrev]);
 
   const canGoPrev =
-    showEndScreen ||
-    slideIndex > 0 ||
-    (mode === "play-all" && getPrevPlayableCategoryIndex(categories, categoryIndex) >= 0);
+    playback.showEndScreen ||
+    playback.slideIndex > 0 ||
+    (mode === "play-all" && getPrevPlayableCategoryIndex(categories, playback.categoryIndex) >= 0);
+  const canGoNext = !playback.showEndScreen;
 
   const setTrackStyle = useCallback((transform: string, opacity: string, transitionMs: number) => {
     const el = trackRef.current;
@@ -458,7 +426,13 @@ export function StoryViewer({
     setTrackStyle(`translateX(${direction === "next" ? 35 : -35}%)`, "0", 0);
     void el.offsetWidth; // Commit the start position before transitioning.
     setTrackStyle("", "", SWIPE_ENTER_MS);
-  }, [categoryIndex, currentSlide?.id, setTrackStyle, showEndScreen]);
+  }, [
+    currentSlide?.id,
+    playback.categoryIndex,
+    playback.showEndScreen,
+    playback.slideVisitId,
+    setTrackStyle,
+  ]);
 
   function endDrag() {
     if (isDraggingRef.current) {
@@ -486,6 +460,11 @@ export function StoryViewer({
     if (direction === "prev" && !canGoPrev) {
       snapBack();
       navigate(); // Restarts the current slide, matching tap/keyboard behavior.
+      return;
+    }
+
+    if (direction === "next" && !canGoNext) {
+      snapBack();
       return;
     }
 
@@ -526,19 +505,14 @@ export function StoryViewer({
   });
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (
-      event.button !== 0 ||
-      showEndScreen ||
-      swipeAnimatingRef.current ||
-      isSwipeBlockedTarget(event.target)
-    ) {
+    if (event.button !== 0 || swipeAnimatingRef.current || isSwipeBlockedTarget(event.target)) {
       return;
     }
     clearSuppressClick();
     pointerDownRef.current = true;
     didHoldRef.current = false;
     pointerStartRef.current = { x: event.clientX, y: event.clientY };
-    pointerOnInteractiveRef.current = isInteractiveTarget(event.target);
+    pointerOnInteractiveRef.current = playback.showEndScreen || isInteractiveTarget(event.target);
     clearHoldTimer();
     if (pointerOnInteractiveRef.current) {
       return;
@@ -566,7 +540,7 @@ export function StoryViewer({
       isDraggingRef.current = true;
       setIsDragging(true);
     }
-    setTrackStyle(getSwipeTransform(computeDragOffset(dx, canGoPrev)), "", 0);
+    setTrackStyle(getSwipeTransform(computeDragOffset(dx, canGoPrev, canGoNext)), "", 0);
   }
 
   function handlePointerUp(event: React.PointerEvent<HTMLDivElement>) {
@@ -588,7 +562,10 @@ export function StoryViewer({
 
     if (gesture === "swipe-next" || gesture === "swipe-prev") {
       suppressNextClick();
-      animateToSlide(gesture === "swipe-next" ? "next" : "prev", computeDragOffset(dx, canGoPrev));
+      animateToSlide(
+        gesture === "swipe-next" ? "next" : "prev",
+        computeDragOffset(dx, canGoPrev, canGoNext),
+      );
       return;
     }
     if (wasDragging) {
@@ -634,16 +611,15 @@ export function StoryViewer({
   }, []);
 
   const handleVideoProgress = useCallback((ratio: number) => {
-    setProgress(ratio);
+    dispatch({ type: "set-progress", progress: ratio });
   }, []);
 
   const handleVideoError = useCallback(() => {
-    setVideoFallbackActive(true);
+    dispatch({ type: "video-error" });
   }, []);
 
   const handleAllMediaUnavailable = useCallback(() => {
-    setAllMediaUnavailable(true);
-    setProgress(0);
+    dispatch({ type: "all-media-unavailable" });
   }, []);
 
   const handleVideoEnded = useCallback(() => {
@@ -651,21 +627,21 @@ export function StoryViewer({
       goNext();
     } else {
       pendingVideoAdvanceRef.current = true;
-      setProgress(0.98);
+      dispatch({ type: "set-progress", progress: 0.98 });
     }
   }, [goNext]);
 
   const handleVideoSelect = useCallback(() => {
     pendingVideoAdvanceRef.current = false;
-    setIsPaused(false);
+    dispatch({ type: "set-paused", paused: false });
   }, []);
 
   const handleTogglePause = useCallback(() => {
-    setIsPaused((p) => !p);
+    dispatch({ type: "toggle-pause" });
   }, []);
 
   const handleExternalVideoPlay = useCallback(() => {
-    setIsPaused(true);
+    dispatch({ type: "set-paused", paused: true });
   }, []);
 
   if (!activeCategory || !currentSlide) {
@@ -673,7 +649,7 @@ export function StoryViewer({
   }
 
   const meta = getCategoryDisplayMeta(activeCategory);
-  const nextCatIdx = getNextPlayableCategoryIndex(categories, categoryIndex);
+  const nextCatIdx = getNextPlayableCategoryIndex(categories, playback.categoryIndex);
   const nextCategory = nextCatIdx >= 0 ? categories[nextCatIdx] : undefined;
 
   const slideLabel =
@@ -701,10 +677,10 @@ export function StoryViewer({
         <div className="story-progress-bars" role="tablist" aria-label="Story slides">
           {slides.map((slide, idx) => {
             const fillPct =
-              showEndScreen || idx < slideIndex
+              playback.showEndScreen || idx < playback.slideIndex
                 ? 100
-                : idx === slideIndex
-                  ? Math.round(progress * 1000) / 10
+                : idx === playback.slideIndex
+                  ? Math.round(playback.progress * 1000) / 10
                   : 0;
 
             return (
@@ -714,7 +690,9 @@ export function StoryViewer({
                 className="story-progress-segment"
                 onClick={() => jumpToSlide(idx)}
                 aria-label={`Jump to slide ${idx + 1} of ${slides.length}`}
-                aria-current={idx === slideIndex && !showEndScreen ? "step" : undefined}
+                aria-current={
+                  idx === playback.slideIndex && !playback.showEndScreen ? "step" : undefined
+                }
                 data-story-interactive="true"
               >
                 <span className="story-progress-fill" style={{ width: `${fillPct}%` }} />
@@ -735,16 +713,18 @@ export function StoryViewer({
           </div>
 
           <div className="story-header-controls">
-            <button
-              type="button"
-              className="story-hud-btn"
-              onClick={() => setIsPaused((p) => !p)}
-              aria-label={isPaused ? "Resume slideshow" : "Pause slideshow"}
-              title={isPaused ? "Resume (Space)" : "Pause (Space)"}
-              data-story-interactive="true"
-            >
-              {isPaused ? "▶" : "⏸"}
-            </button>
+            {!playback.showEndScreen && (
+              <button
+                type="button"
+                className="story-hud-btn"
+                onClick={handleTogglePause}
+                aria-label={playback.isPaused ? "Resume slideshow" : "Pause slideshow"}
+                title={playback.isPaused ? "Resume (Space)" : "Pause (Space)"}
+                data-story-interactive="true"
+              >
+                {playback.isPaused ? "▶" : "⏸"}
+              </button>
+            )}
             {showVolumeControl && (
               <VolumeControl
                 effectiveVolume={effectiveVolume}
@@ -767,55 +747,55 @@ export function StoryViewer({
       </header>
 
       {/* Active Slide or End Screen */}
-      {showEndScreen ? (
-        <CategoryEndScreen
-          year={year}
-          category={activeCategory}
-          mode={mode}
-          nextCategory={nextCategory}
-          onReplay={handleReplay}
-          onNextCategory={nextCategory ? () => onSelectCategory(nextCategory.id) : undefined}
-          onBackToPicker={onClose}
-        />
-      ) : (
-        <>
-          <div ref={trackRef} className="story-swipe-track">
-            <StorySlideView
-              key={currentSlide.id}
-              slide={currentSlide}
-              isPaused={effectivelyPaused}
-              isMuted={isMuted}
-              volume={volume}
-              onAutoplayMutedFallback={handleAutoplayMutedFallback}
-              onVideoProgress={handleVideoProgress}
-              onVideoEnded={handleVideoEnded}
-              onVideoError={handleVideoError}
-              onAllMediaUnavailable={handleAllMediaUnavailable}
-              onVideoSelect={handleVideoSelect}
-              onTogglePause={handleTogglePause}
-              onExternalVideoPlay={handleExternalVideoPlay}
-            />
-          </div>
+      <div ref={trackRef} className="story-swipe-track">
+        {playback.showEndScreen ? (
+          <CategoryEndScreen
+            year={year}
+            category={activeCategory}
+            mode={mode}
+            nextCategory={nextCategory}
+            onReplay={handleReplay}
+            onNextCategory={nextCategory ? () => onSelectCategory(nextCategory.id) : undefined}
+            onBackToPicker={onClose}
+          />
+        ) : (
+          <StorySlideView
+            key={`${currentSlide.id}:${playback.slideVisitId}`}
+            slide={currentSlide}
+            isPaused={effectivelyPaused}
+            isMuted={isMuted}
+            volume={volume}
+            onAutoplayMutedFallback={handleAutoplayMutedFallback}
+            onVideoProgress={handleVideoProgress}
+            onVideoEnded={handleVideoEnded}
+            onVideoError={handleVideoError}
+            onAllMediaUnavailable={handleAllMediaUnavailable}
+            onVideoSelect={handleVideoSelect}
+            onTogglePause={handleTogglePause}
+            onExternalVideoPlay={handleExternalVideoPlay}
+          />
+        )}
+      </div>
 
-          <button
-            type="button"
-            className="story-edge-nav story-edge-prev"
-            onClick={() => animateToSlide("prev")}
-            aria-label="Previous slide"
-            data-story-interactive="true"
-          >
-            ‹
-          </button>
-          <button
-            type="button"
-            className="story-edge-nav story-edge-next"
-            onClick={() => animateToSlide("next")}
-            aria-label="Next slide"
-            data-story-interactive="true"
-          >
-            ›
-          </button>
-        </>
+      <button
+        type="button"
+        className="story-edge-nav story-edge-prev"
+        onClick={() => animateToSlide("prev")}
+        aria-label="Previous slide"
+        data-story-interactive="true"
+      >
+        ‹
+      </button>
+      {!playback.showEndScreen && (
+        <button
+          type="button"
+          className="story-edge-nav story-edge-next"
+          onClick={() => animateToSlide("next")}
+          aria-label="Next slide"
+          data-story-interactive="true"
+        >
+          ›
+        </button>
       )}
     </div>
   );

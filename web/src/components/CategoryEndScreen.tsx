@@ -25,7 +25,7 @@ export function CategoryEndScreen({
   const isPlayAllComplete = mode === "play-all";
 
   return (
-    <div className={`story-end-screen ${meta.themeClass}`} data-story-interactive="true">
+    <div className="story-end-screen" data-story-interactive="true">
       <div className="story-end-card">
         <span className="story-end-icon" aria-hidden="true">
           {isPlayAllComplete ? "🎉" : meta.icon}

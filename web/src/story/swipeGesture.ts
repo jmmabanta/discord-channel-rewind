@@ -47,10 +47,13 @@ export function isHorizontalDrag(dx: number, dy: number): boolean {
 
 /**
  * Maps raw finger travel to the slide's visual offset, rubber-banding drags
- * toward a previous slide when there is nothing to go back to.
+ * when there is no slide in that direction.
  */
-export function computeDragOffset(dx: number, canGoPrev: boolean): number {
-  return dx > 0 && !canGoPrev ? dx * SWIPE_RUBBER_BAND_FACTOR : dx;
+export function computeDragOffset(dx: number, canGoPrev: boolean, canGoNext = true): number {
+  if ((dx > 0 && !canGoPrev) || (dx < 0 && !canGoNext)) {
+    return dx * SWIPE_RUBBER_BAND_FACTOR;
+  }
+  return dx;
 }
 
 /** CSS transform for a slide dragged horizontally by `offsetPx`. */
