@@ -1699,11 +1699,6 @@ body,
   }
 }
 
-.discord-spoiler-masked {
-  cursor: default;
-  pointer-events: none;
-}
-
 .discord-link-inline {
   color: #7eb6ff;
   text-decoration: underline;

@@ -79,7 +79,6 @@ export function ReplyPreview({
               content={replyTo.content!}
               as="span"
               inline
-              spoilerMode="masked"
               className="reply-snippet-text"
             />
           )}

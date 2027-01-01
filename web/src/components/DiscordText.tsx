@@ -87,7 +87,6 @@ function DiscordSpoiler({ children }: { children: ReactNode }) {
 
 interface RenderNodeOptions {
   inline: boolean;
-  spoilerMode: "interactive" | "masked";
 }
 
 function renderNodes(
@@ -137,20 +136,6 @@ function renderNodes(
           </code>
         );
       case "spoiler":
-        if (options.spoilerMode === "masked") {
-          return (
-            <span
-              key={key}
-              className="discord-spoiler discord-spoiler-masked"
-              data-revealed="false"
-              aria-label="Hidden spoiler"
-            >
-              <span className="discord-spoiler-inner" aria-hidden="true">
-                {renderNodes(node.children, key, options)}
-              </span>
-            </span>
-          );
-        }
         return (
           <DiscordSpoiler key={key}>{renderNodes(node.children, key, options)}</DiscordSpoiler>
         );
@@ -191,20 +176,18 @@ export function DiscordText({
   className,
   as = "div",
   inline = false,
-  spoilerMode = "interactive",
 }: {
   content: string;
   className?: string;
   as?: "div" | "span";
   inline?: boolean;
-  spoilerMode?: "interactive" | "masked";
 }) {
   const { customEmojis, resolvedMentions } = useSnapshotAssets();
   const nodes = useMemo(
     () => parseDiscordContent(content, { customEmojis, resolvedMentions }),
     [content, customEmojis, resolvedMentions],
   );
-  const rendered = renderNodes(nodes, "dt", { inline, spoilerMode });
+  const rendered = renderNodes(nodes, "dt", { inline });
 
   if (as === "span") {
     return <span className={className}>{rendered}</span>;
