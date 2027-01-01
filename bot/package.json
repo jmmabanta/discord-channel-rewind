@@ -6,7 +6,10 @@
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
-    "start": "tsx src/index.ts"
+    "start": "tsx src/index.ts",
+    "start:http": "tsx src/http.ts",
+    "start:job": "tsx src/job.ts",
+    "register-commands": "tsx src/registerCommands.ts"
   },
   "dependencies": {
     "@rewind/collector": "workspace:*",

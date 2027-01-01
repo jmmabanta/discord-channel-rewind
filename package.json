@@ -8,6 +8,8 @@
     "collect": "pnpm --filter @rewind/collector start",
     "check:bot": "pnpm --filter @rewind/collector start -- --check",
     "bot": "pnpm --filter @rewind/bot start",
+    "bot:http": "pnpm --filter @rewind/bot start:http",
+    "register-commands": "pnpm --filter @rewind/bot run register-commands",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
