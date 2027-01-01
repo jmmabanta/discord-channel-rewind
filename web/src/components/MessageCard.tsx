@@ -6,6 +6,7 @@ import {
   type RewindMessage,
 } from "@rewind/core";
 import { getPlayableVideoSrc } from "../story/storyEngine";
+import { resolveExternalVideoEmbed } from "../story/externalVideoEmbed";
 import { DiscordText } from "./DiscordText";
 
 const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-US", {
@@ -85,25 +86,102 @@ export function ReactionPill({
 export function ExternalVideoCard({
   item,
   compact = false,
+  onPlay,
 }: {
   item: MediaItem;
   compact?: boolean;
+  onPlay?: () => void;
 }) {
-  const thumb = item.thumbnailLocalPath ?? item.thumbnailUrl;
   const href = item.externalUrl ?? item.url;
-  const provider = item.providerName ?? "External Video";
+  const embed = resolveExternalVideoEmbed(href);
+  const thumb = item.thumbnailLocalPath ?? item.thumbnailUrl ?? embed?.fallbackThumbnailUrl;
+  const provider = item.providerName ?? embed?.provider ?? "External Video";
+  const [isPlaying, setIsPlaying] = useState(() => Boolean(embed && !thumb && !compact));
+  const [thumbFailed, setThumbFailed] = useState(false);
+
+  const startPlayback = () => {
+    if (!embed) return;
+    setIsPlaying(true);
+    onPlay?.();
+  };
+
+  if (embed && isPlaying) {
+    return (
+      <div
+        className={`external-video-card external-video-card-playing${compact ? " external-video-card-compact" : ""}`}
+        data-aspect={embed.aspect}
+        data-story-interactive="true"
+      >
+        <div className="external-video-frame-wrap">
+          <iframe
+            className="external-video-iframe"
+            src={embed.embedUrl}
+            title={item.title ?? `${provider} video preview`}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+            allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
+            data-story-interactive="true"
+          />
+        </div>
+        <div className="external-video-toolbar">
+          <div className="external-video-toolbar-meta">
+            <span className="external-video-provider">{provider}</span>
+            {item.title && <span className="external-video-toolbar-title">{item.title}</span>}
+          </div>
+          <div className="external-video-toolbar-actions">
+            <a
+              className="external-video-link"
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              data-story-interactive="true"
+            >
+              Open on {provider} ↗
+            </a>
+            <button
+              type="button"
+              className="external-video-close-btn"
+              onClick={() => setIsPlaying(false)}
+              aria-label="Close video preview"
+              title="Close preview"
+              data-story-interactive="true"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
-      className={`external-video-card${compact ? " external-video-card-compact" : ""}`}
+      className={`external-video-card${embed ? " external-video-card-playable" : ""}${compact ? " external-video-card-compact" : ""}`}
+      data-aspect={embed?.aspect}
       data-story-interactive="true"
+      onClick={embed ? startPlayback : undefined}
     >
-      {thumb && (
+      {thumb && !thumbFailed && (
         <img
           className="external-video-thumb"
           src={thumb}
           alt={item.title ?? `${provider} video thumbnail`}
+          onError={() => setThumbFailed(true)}
         />
+      )}
+      {embed && (
+        <button
+          type="button"
+          className="external-video-play-btn"
+          aria-label={`Play ${provider} video preview`}
+          data-story-interactive="true"
+          onClick={(event) => {
+            event.stopPropagation();
+            startPlayback();
+          }}
+        >
+          <span aria-hidden="true">▶</span>
+        </button>
       )}
       <div className="external-video-overlay">
         <span className="external-video-provider">{provider}</span>
@@ -114,6 +192,7 @@ export function ExternalVideoCard({
           target="_blank"
           rel="noreferrer"
           data-story-interactive="true"
+          onClick={(event) => event.stopPropagation()}
         >
           Open on {provider} ↗
         </a>
@@ -155,10 +234,12 @@ export function MessageCard({
   message,
   rank,
   compact = false,
+  onExternalVideoPlay,
 }: {
   message: RewindMessage;
   rank?: number;
   compact?: boolean;
+  onExternalVideoPlay?: () => void;
 }) {
   const [failedVideos, setFailedVideos] = useState<Set<number>>(() => new Set());
   const reactions = message.reactions ?? [];
@@ -207,6 +288,7 @@ export function MessageCard({
                   key={`${message.id}-extvid-${idx}`}
                   item={item}
                   compact={compact}
+                  onPlay={onExternalVideoPlay}
                 />
               );
             }

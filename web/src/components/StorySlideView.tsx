@@ -6,6 +6,7 @@ import {
   getPlayableVideoSrc,
   type StorySlide,
 } from "../story/storyEngine";
+import { resolveExternalVideoEmbed } from "../story/externalVideoEmbed";
 import {
   AuthorAvatar,
   ExternalVideoCard,
@@ -29,6 +30,7 @@ interface StorySlideViewProps {
   onVideoError: () => void;
   onVideoSelect?: () => void;
   onTogglePause?: () => void;
+  onExternalVideoPlay?: () => void;
 }
 
 function StoryReactions({ message }: { message: RewindMessage }) {
@@ -187,8 +189,12 @@ function findPrimaryPictureUrl(
 ): string | undefined {
   for (const item of items) {
     if (item.kind === "external-video") {
-      if (item.thumbnailLocalPath ?? item.thumbnailUrl) {
-        return item.thumbnailLocalPath ?? item.thumbnailUrl;
+      const thumb =
+        item.thumbnailLocalPath ??
+        item.thumbnailUrl ??
+        resolveExternalVideoEmbed(item.externalUrl ?? item.url)?.fallbackThumbnailUrl;
+      if (thumb) {
+        return thumb;
       }
       continue;
     }
@@ -216,6 +222,7 @@ export function StorySlideView({
   onVideoError,
   onVideoSelect,
   onTogglePause,
+  onExternalVideoPlay,
 }: StorySlideViewProps) {
   const [activeVideoPos, setActiveVideoPos] = useState(0);
   const [failedVideoIndices, setFailedVideoIndices] = useState<Set<number>>(() => new Set());
@@ -270,7 +277,12 @@ export function StorySlideView({
 
           <div className="story-sender-highlights">
             {item.highlights.map((msg) => (
-              <MessageCard key={msg.id} message={msg} compact />
+              <MessageCard
+                key={msg.id}
+                message={msg}
+                compact
+                onExternalVideoPlay={onExternalVideoPlay}
+              />
             ))}
           </div>
         </div>
@@ -401,7 +413,7 @@ export function StorySlideView({
           if (mediaItem.kind === "external-video") {
             return (
               <div key={`${message.id}-extvid-${idx}`} className="story-media-cell">
-                <ExternalVideoCard item={mediaItem} />
+                <ExternalVideoCard item={mediaItem} onPlay={onExternalVideoPlay} />
               </div>
             );
           }

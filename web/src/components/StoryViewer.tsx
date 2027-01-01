@@ -29,7 +29,7 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
     return false;
   }
-  return Boolean(target.closest("[data-story-interactive], a, button, video, input"));
+  return Boolean(target.closest("[data-story-interactive], a, button, video, iframe, input"));
 }
 
 export function StoryViewer({
@@ -192,6 +192,17 @@ export function StoryViewer({
     }
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, []);
+
+  // Pause slideshow when the user clicks inside an embedded video iframe
+  useEffect(() => {
+    function handleWindowBlur() {
+      if (document.activeElement instanceof HTMLIFrameElement) {
+        setIsPaused(true);
+      }
+    }
+    window.addEventListener("blur", handleWindowBlur);
+    return () => window.removeEventListener("blur", handleWindowBlur);
   }, []);
 
   // Keyboard navigation
@@ -399,6 +410,10 @@ export function StoryViewer({
     setIsPaused((p) => !p);
   }, []);
 
+  const handleExternalVideoPlay = useCallback(() => {
+    setIsPaused(true);
+  }, []);
+
   if (!activeCategory || !currentSlide) {
     return null;
   }
@@ -518,6 +533,7 @@ export function StoryViewer({
             onVideoError={handleVideoError}
             onVideoSelect={handleVideoSelect}
             onTogglePause={handleTogglePause}
+            onExternalVideoPlay={handleExternalVideoPlay}
           />
 
           <button
