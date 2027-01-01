@@ -1,0 +1,468 @@
+import { createHash } from "node:crypto";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import path from "node:path";
+import type { REST } from "@discordjs/rest";
+import {
+  classifyMediaItem,
+  type CustomEmojiAsset,
+  type ResolvedMentions,
+  type RewindMessage,
+  type RewindSnapshot,
+} from "@rewind/core";
+import {
+  Routes,
+  type APIChannel,
+  type APIGuildMember,
+  type APIMessage,
+  type APIRole,
+} from "discord-api-types/v10";
+import { withTransientRetry } from "./fetcher.js";
+import { isDiscordCdnUrlExpiring } from "./snowflake.js";
+
+const USER_MENTION_RE = /<@!?(\d{15,22})>/g;
+const CHANNEL_MENTION_RE = /<#(\d{15,22})>/g;
+const ROLE_MENTION_RE = /<@&(\d{15,22})>/g;
+const CUSTOM_EMOJI_RE = /<(a?):([a-zA-Z0-9_]+):(\d{15,22})>/g;
+
+function collectWinningMessages(snapshot: RewindSnapshot): RewindMessage[] {
+  const list: RewindMessage[] = [];
+  for (const cat of snapshot.categories) {
+    if (cat.kind === "ranked-messages") {
+      for (const entry of cat.items) {
+        list.push(entry.message);
+      }
+    } else {
+      for (const sender of cat.items) {
+        for (const highlight of sender.highlights) {
+          list.push(highlight);
+        }
+      }
+    }
+  }
+  return list;
+}
+
+function inferExtension(url: string, contentType?: string, fallback = "bin"): string {
+  const ct = contentType?.toLowerCase().split(";")[0]?.trim() ?? "";
+  if (ct === "image/jpeg" || ct === "image/jpg") return "jpg";
+  if (ct === "image/png") return "png";
+  if (ct === "image/gif") return "gif";
+  if (ct === "image/webp") return "webp";
+  if (ct === "image/avif") return "avif";
+  if (ct === "video/mp4") return "mp4";
+  if (ct === "video/webm") return "webm";
+
+  try {
+    const pathname = new URL(url).pathname;
+    const match = /\.([a-zA-Z0-9]{2,5})$/.exec(pathname);
+    if (match?.[1]) {
+      return match[1].toLowerCase();
+    }
+  } catch {
+    // ignore
+  }
+  return fallback;
+}
+
+async function downloadAsset(
+  url: string,
+  destDir: string,
+  baseName: string,
+  maxBytes: number,
+  fallbackExt: string,
+): Promise<{ filename: string } | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) {
+      return null;
+    }
+
+    const contentLengthHeader = res.headers.get("content-length");
+    if (contentLengthHeader) {
+      const expected = Number.parseInt(contentLengthHeader, 10);
+      if (Number.isFinite(expected) && expected > maxBytes) {
+        return null;
+      }
+    }
+
+    const contentType = res.headers.get("content-type") ?? undefined;
+    const ext = inferExtension(url, contentType, fallbackExt);
+    const filename = `${baseName}.${ext}`;
+
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    const reader = res.body?.getReader();
+    if (!reader) {
+      const buf = new Uint8Array(await res.arrayBuffer());
+      if (buf.byteLength > maxBytes) return null;
+      await mkdir(destDir, { recursive: true });
+      await writeFile(path.join(destDir, filename), buf);
+      return { filename };
+    }
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        total += value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel();
+          return null;
+        }
+        chunks.push(value);
+      }
+    }
+
+    const combined = Buffer.concat(chunks);
+    await mkdir(destDir, { recursive: true });
+    await writeFile(path.join(destDir, filename), combined);
+    return { filename };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function hashUrl(url: string): string {
+  return createHash("sha256").update(url).digest("hex").slice(0, 16);
+}
+
+export interface EnrichSnapshotOptions {
+  rest?: REST;
+  guildId?: string;
+  channelId: string;
+  token: string;
+  snapshotDir: string;
+  mediaMaxBytes: number;
+  warnings: string[];
+}
+
+export async function enrichAndDownloadWinningSnapshot(
+  snapshot: RewindSnapshot,
+  options: EnrichSnapshotOptions,
+): Promise<RewindSnapshot> {
+  const { rest, guildId, channelId, token, snapshotDir, mediaMaxBytes, warnings } = options;
+  const winningMessages = collectWinningMessages(snapshot);
+  const publicAssetsBase = `./data/rewinds/${token}/assets`;
+  const assetsRootDir = path.join(snapshotDir, "assets");
+
+  // Clean stale assets before writing fresh snapshot assets
+  await rm(assetsRootDir, { recursive: true, force: true });
+  await mkdir(assetsRootDir, { recursive: true });
+
+  // Step A: Refresh expiring Discord CDN video URLs for winning messages (do NOT download videos)
+  if (rest) {
+    const messagesNeedingRefresh = new Map<string, string>();
+    for (const msg of winningMessages) {
+      const hasExpiringVideo = msg.mediaItems.some(
+        (item) =>
+          (item.kind === "video" ||
+            (classifyMediaItem(item) === "video" && item.kind !== "external-video")) &&
+          isDiscordCdnUrlExpiring(item.url),
+      );
+      if (hasExpiringVideo && !messagesNeedingRefresh.has(msg.id)) {
+        messagesNeedingRefresh.set(msg.id, msg.channelId ?? channelId);
+      }
+    }
+
+    for (const [msgId, targetChannelId] of messagesNeedingRefresh.entries()) {
+      try {
+        const fresh = (await withTransientRetry(() =>
+          rest.get(Routes.channelMessage(targetChannelId, msgId)),
+        )) as APIMessage;
+        const freshAttachments = fresh.attachments ?? [];
+        if (freshAttachments.length === 0) continue;
+
+        for (const msg of winningMessages) {
+          if (msg.id !== msgId) continue;
+          for (const item of msg.mediaItems) {
+            if (item.kind === "external-video") continue;
+            const match =
+              freshAttachments.find((a) => item.filename && a.filename === item.filename) ??
+              freshAttachments.find((a) => a.content_type === item.contentType);
+            if (match?.url) {
+              item.url = match.url;
+            }
+          }
+        }
+      } catch {
+        warnings.push(`Could not refresh video URL for message ${msgId} (may have been deleted).`);
+      }
+    }
+  }
+
+  // Step B: Resolve server nicknames, guild avatars, and mentions for winning messages
+  const userIds = new Set<string>();
+  const channelIds = new Set<string>();
+  const roleIds = new Set<string>();
+  const customEmojisMap: Record<string, CustomEmojiAsset> = {};
+
+  for (const cat of snapshot.categories) {
+    if (cat.kind === "sender-spotlight") {
+      for (const sender of cat.items) {
+        userIds.add(sender.authorId);
+      }
+    }
+  }
+
+  for (const msg of winningMessages) {
+    userIds.add(msg.authorId);
+    for (const match of msg.content.matchAll(USER_MENTION_RE)) {
+      if (match[1]) userIds.add(match[1]);
+    }
+    for (const match of msg.content.matchAll(CHANNEL_MENTION_RE)) {
+      if (match[1]) channelIds.add(match[1]);
+    }
+    for (const match of msg.content.matchAll(ROLE_MENTION_RE)) {
+      if (match[1]) roleIds.add(match[1]);
+    }
+    for (const match of msg.content.matchAll(CUSTOM_EMOJI_RE)) {
+      const animated = match[1] === "a";
+      const name = match[2] ?? "emoji";
+      const id = match[3];
+      if (id && !customEmojisMap[id]) {
+        customEmojisMap[id] = {
+          id,
+          name,
+          animated,
+          url: `https://cdn.discordapp.com/emojis/${id}.${animated ? "gif" : "webp"}?size=96`,
+        };
+      }
+    }
+    for (const reaction of msg.reactions ?? []) {
+      if (reaction.emojiId && !customEmojisMap[reaction.emojiId]) {
+        const animated = Boolean(reaction.animated);
+        customEmojisMap[reaction.emojiId] = {
+          id: reaction.emojiId,
+          name: reaction.emoji.replace(/^:|:$/g, "") || "emoji",
+          animated,
+          url: `https://cdn.discordapp.com/emojis/${reaction.emojiId}.${animated ? "gif" : "webp"}?size=96`,
+        };
+      }
+    }
+  }
+
+  const resolvedMentions: ResolvedMentions = {
+    users: {},
+    channels: {},
+    roles: {},
+  };
+
+  // Pre-seed user names from known winning authors
+  for (const msg of winningMessages) {
+    if (!resolvedMentions.users[msg.authorId]) {
+      resolvedMentions.users[msg.authorId] = msg.authorName;
+    }
+  }
+
+  const preferredAvatars = new Map<string, string>();
+  for (const msg of winningMessages) {
+    if (msg.authorAvatarUrl && !preferredAvatars.has(msg.authorId)) {
+      preferredAvatars.set(msg.authorId, msg.authorAvatarUrl);
+    }
+  }
+
+  if (rest && guildId) {
+    if (channelIds.size > 0) {
+      try {
+        const guildChannels = (await withTransientRetry(() =>
+          rest.get(Routes.guildChannels(guildId)),
+        )) as APIChannel[];
+        for (const ch of guildChannels) {
+          if (channelIds.has(ch.id) && "name" in ch && typeof ch.name === "string") {
+            resolvedMentions.channels[ch.id] = ch.name;
+          }
+        }
+      } catch {
+        warnings.push("Could not resolve guild channel mentions.");
+      }
+    }
+
+    if (roleIds.size > 0) {
+      try {
+        const guildRoles = (await withTransientRetry(() =>
+          rest.get(Routes.guildRoles(guildId)),
+        )) as APIRole[];
+        for (const role of guildRoles) {
+          if (roleIds.has(role.id)) {
+            resolvedMentions.roles[role.id] = role.name;
+          }
+        }
+      } catch {
+        warnings.push("Could not resolve guild role mentions.");
+      }
+    }
+
+    // Lookup guild members for winning authors & mentioned users (no Server Members Intent needed)
+    const userIdList = Array.from(userIds);
+    const concurrency = 4;
+    for (let i = 0; i < userIdList.length; i += concurrency) {
+      const slice = userIdList.slice(i, i + concurrency);
+      await Promise.all(
+        slice.map(async (uid) => {
+          try {
+            const member = (await withTransientRetry(() =>
+              rest.get(Routes.guildMember(guildId, uid)),
+            )) as APIGuildMember;
+            const displayName = member.nick ?? member.user?.global_name ?? member.user?.username;
+            if (displayName) {
+              resolvedMentions.users[uid] = displayName;
+            }
+            if (member.avatar) {
+              const ext = member.avatar.startsWith("a_") ? "gif" : "png";
+              preferredAvatars.set(
+                uid,
+                `https://cdn.discordapp.com/guilds/${guildId}/users/${uid}/avatars/${member.avatar}.${ext}?size=128`,
+              );
+            } else if (member.user?.avatar) {
+              const ext = member.user.avatar.startsWith("a_") ? "gif" : "png";
+              preferredAvatars.set(
+                uid,
+                `https://cdn.discordapp.com/avatars/${uid}/${member.user.avatar}.${ext}?size=128`,
+              );
+            }
+          } catch {
+            // User may have left the server; keep fallback global_name/username
+          }
+        }),
+      );
+    }
+
+    // Apply resolved server nicknames back to winning messages & sender spotlights
+    for (const msg of winningMessages) {
+      const resolved = resolvedMentions.users[msg.authorId];
+      if (resolved) {
+        msg.authorName = resolved;
+      }
+    }
+    for (const cat of snapshot.categories) {
+      if (cat.kind === "sender-spotlight") {
+        for (const sender of cat.items) {
+          const resolved = resolvedMentions.users[sender.authorId];
+          if (resolved) {
+            sender.authorName = resolved;
+          }
+        }
+      }
+    }
+  }
+
+  // Step C: Download small local assets (pictures, gifv clips, external video thumbs, avatars, emojis)
+  const downloadedMedia = new Map<string, string>();
+  const downloadedThumbs = new Map<string, string>();
+  const downloadedAvatars = new Map<string, string>();
+
+  // 1. Avatars
+  for (const [uid, avatarUrl] of preferredAvatars.entries()) {
+    const result = await downloadAsset(
+      avatarUrl,
+      path.join(assetsRootDir, "avatars"),
+      uid,
+      mediaMaxBytes,
+      "png",
+    );
+    if (result) {
+      downloadedAvatars.set(uid, `${publicAssetsBase}/avatars/${result.filename}`);
+    }
+  }
+
+  for (const msg of winningMessages) {
+    const localAvatar = downloadedAvatars.get(msg.authorId);
+    if (localAvatar) {
+      msg.authorAvatarUrl = localAvatar;
+    }
+  }
+  for (const cat of snapshot.categories) {
+    if (cat.kind === "sender-spotlight") {
+      for (const sender of cat.items) {
+        const localAvatar = downloadedAvatars.get(sender.authorId);
+        if (localAvatar) {
+          sender.authorAvatarUrl = localAvatar;
+        }
+      }
+    }
+  }
+
+  // 2. Custom emojis (reactions + inline text)
+  for (const emojiAsset of Object.values(customEmojisMap)) {
+    const result = await downloadAsset(
+      emojiAsset.url,
+      path.join(assetsRootDir, "emojis"),
+      emojiAsset.id,
+      mediaMaxBytes,
+      emojiAsset.animated ? "gif" : "webp",
+    );
+    if (result) {
+      emojiAsset.localPath = `${publicAssetsBase}/emojis/${result.filename}`;
+    }
+  }
+
+  for (const msg of winningMessages) {
+    for (const reaction of msg.reactions ?? []) {
+      if (reaction.emojiId) {
+        const asset = customEmojisMap[reaction.emojiId];
+        if (asset?.localPath) {
+          reaction.localIconPath = asset.localPath;
+        }
+      }
+    }
+  }
+
+  // 3. Winning pictures, gifv clips, and external video thumbnails (NEVER native videos)
+  for (const msg of winningMessages) {
+    for (const item of msg.mediaItems) {
+      const kind = classifyMediaItem(item);
+
+      if (item.kind === "external-video") {
+        if (item.thumbnailUrl) {
+          let localThumb = downloadedThumbs.get(item.thumbnailUrl);
+          if (!localThumb) {
+            const result = await downloadAsset(
+              item.thumbnailUrl,
+              path.join(assetsRootDir, "thumbs"),
+              hashUrl(item.thumbnailUrl),
+              mediaMaxBytes,
+              "jpg",
+            );
+            if (result) {
+              localThumb = `${publicAssetsBase}/thumbs/${result.filename}`;
+              downloadedThumbs.set(item.thumbnailUrl, localThumb);
+            }
+          }
+          if (localThumb) {
+            item.thumbnailLocalPath = localThumb;
+          }
+        }
+        continue;
+      }
+
+      if (kind === "picture") {
+        let localPath = downloadedMedia.get(item.url);
+        if (!localPath) {
+          const fallbackExt = item.kind === "gifv" ? "mp4" : "jpg";
+          const result = await downloadAsset(
+            item.url,
+            path.join(assetsRootDir, "media"),
+            hashUrl(item.url),
+            mediaMaxBytes,
+            fallbackExt,
+          );
+          if (result) {
+            localPath = `${publicAssetsBase}/media/${result.filename}`;
+            downloadedMedia.set(item.url, localPath);
+          }
+        }
+        if (localPath) {
+          item.localPath = localPath;
+        }
+      }
+    }
+  }
+
+  snapshot.resolvedMentions = resolvedMentions;
+  snapshot.customEmojis = customEmojisMap;
+  return snapshot;
+}
