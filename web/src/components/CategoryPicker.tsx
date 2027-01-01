@@ -50,7 +50,6 @@ export function CategoryPicker({ snapshot, onSelectCategory, onPlayAll }: Catego
         <section className="picker-grid" aria-label="Rewind categories">
           {snapshot.categories.map((category) => {
             const meta = getCategoryDisplayMeta(category);
-            const count = category.items.length;
 
             return (
               <button
@@ -70,14 +69,9 @@ export function CategoryPicker({ snapshot, onSelectCategory, onPlayAll }: Catego
                 )}
                 <div className="category-card-scrim" aria-hidden="true" />
                 <div className="category-card-body">
-                  <div className="category-card-top">
-                    <span className="category-card-icon" aria-hidden="true">
-                      {meta.icon}
-                    </span>
-                    <span className="category-card-count">
-                      {count} {count === 1 ? "entry" : "entries"}
-                    </span>
-                  </div>
+                  <span className="category-card-icon" aria-hidden="true">
+                    {meta.icon}
+                  </span>
                   <div className="category-card-copy">
                     <h2 className="category-card-title">{meta.shortTitle}</h2>
                     <p className="category-card-desc">{category.description}</p>
