@@ -1,0 +1,47 @@
+name: Deploy Web to Firebase Hosting
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "core/**"
+      - "web/**"
+      - "firebase.json"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @rewind/core --filter @rewind/web
+
+      - name: Build core and web
+        env:
+          VITE_DATA_BASE_URL: https://storage.googleapis.com/${{ vars.GCS_PUBLIC_BUCKET }}
+        run: |
+          pnpm --filter @rewind/core build
+          pnpm --filter @rewind/web build
+
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: ${{ vars.GCP_PROJECT_ID }}
+          channelId: live

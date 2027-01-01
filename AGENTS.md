@@ -30,6 +30,12 @@ Use the root startup script to avoid typing full `devcontainer` commands:
 # Launch Vite + local /generate-rewind Discord bot together
 ./start.sh live
 
+# Register /generate-rewind slash command via Discord REST API (for serverless HTTP mode)
+./start.sh register-commands
+
+# Run the serverless HTTP Interactions server locally (http://localhost:8080)
+./start.sh bot-http
+
 # Run all Definition of Done checks (build, typecheck, lint, format:check, test)
 ./start.sh check
 
@@ -76,16 +82,18 @@ devcontainer exec --docker-path podman --workspace-folder . pnpm dev
 
 ## File & Module Ownership
 
-| Path                                                                                                               | Responsibility                                                                                                                          |
-| ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `.devcontainer/`                                                                                                   | Podman-compatible devcontainer definition and container tooling                                                                         |
-| `start.sh`                                                                                                         | Host convenience script wrapping Podman `devcontainer up`/`exec` for dev, sample, collect, check, and arbitrary commands                |
-| `core/`                                                                                                            | Shared domain types (`RewindSnapshot`, `RewindMessage`), media classifier, tie-breaker, Discord markdown parser, and `CategoryRegistry` |
-| `collector/`                                                                                                       | Reusable Discord REST API collector library & CLI, resumable NDJSON `.cache/`, preflight verifier, and small winning asset downloader   |
-| `bot/`                                                                                                             | Official `discord.js` Gateway bot handling `/generate-rewind` slash commands and replying with unlisted `/?r=<token>` Rewind links      |
-| `web/`                                                                                                             | Static Vite + React unlisted-link slideshow website consuming `web/public/data/rewinds/<token>/rewind.json` and local assets            |
-| `docs/DISCORD_BOT_SETUP.md`                                                                                        | Step-by-step Discord Developer Portal bot setup, Message Content Intent, OAuth2 invite, and local `.env` instructions                   |
-| Root config (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.mjs`, `vitest.config.ts`) | Workspace orchestration, strict TypeScript defaults, linting, formatting, and test runner                                               |
+| Path                                                                                                               | Responsibility                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.devcontainer/`                                                                                                   | Podman-compatible devcontainer definition and container tooling                                                                             |
+| `start.sh`                                                                                                         | Host convenience script wrapping Podman `devcontainer up`/`exec` for dev, sample, collect, check, and arbitrary commands                    |
+| `core/`                                                                                                            | Shared domain types (`RewindSnapshot`, `RewindMessage`), media classifier, tie-breaker, Discord markdown parser, and `CategoryRegistry`     |
+| `collector/`                                                                                                       | Reusable Discord REST API collector library & CLI, resumable NDJSON `.cache/`, preflight verifier, and small winning asset downloader       |
+| `bot/`                                                                                                             | Official `discord.js` Gateway bot, Cloud Run HTTP Interactions server (`http.ts`), Cloud Run Job worker (`job.ts`), and GCS storage adapter |
+| `web/`                                                                                                             | Static Vite + React unlisted-link slideshow website consuming `rewinds/<token>/rewind.json` (local `./data` or `VITE_DATA_BASE_URL` on GCS) |
+| `deploy/gcp/`, `Dockerfile`, `firebase.json`                                                                       | Serverless GCP Always Free container image, Firebase Hosting config, GCS CORS/lifecycle policies, and idempotent `bootstrap.sh`             |
+| `.github/workflows/`                                                                                               | GitHub Actions auto-deploy workflows for Firebase Hosting (`deploy-web.yml`) and Cloud Run (`deploy-bot.yml`)                               |
+| `docs/DISCORD_BOT_SETUP.md`, `docs/GCP_HOSTING_SETUP.md`                                                           | Step-by-step Discord Developer Portal bot setup and serverless GCP Always Free hosting guides                                               |
+| Root config (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.mjs`, `vitest.config.ts`) | Workspace orchestration, strict TypeScript defaults, linting, formatting, and test runner                                                   |
 
 ## "Never Do" Boundaries
 

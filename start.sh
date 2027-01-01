@@ -52,7 +52,9 @@ Commands:
   sample       Generate sample snapshot (?r=sample) and launch Vite
   check-bot    Verify Discord Bot token, channel permissions, and Message Content intent
   collect ...  Run one-off live Discord CLI collector (passes extra flags like --refresh, --from-cache)
-  bot          Start the local /generate-rewind Discord bot only
+  bot          Start the local /generate-rewind Discord bot only (Gateway)
+  bot-http     Start the serverless HTTP Interactions server locally (http://localhost:8080)
+  register-commands  Register /generate-rewind slash command via Discord REST API
   live         Start Vite web server AND the /generate-rewind Discord bot together
   check        Run build, typecheck, lint, format:check, and test inside devcontainer
   exec ...     Run an arbitrary command inside the devcontainer (e.g. ./start.sh exec pnpm test)
@@ -110,6 +112,16 @@ main() {
       dc_up
       ensure_deps_built
       exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm bot
+      ;;
+    bot-http)
+      dc_up
+      ensure_deps_built
+      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm bot:http
+      ;;
+    register-commands)
+      dc_up
+      ensure_deps_built
+      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm register-commands
       ;;
     live)
       dc_up

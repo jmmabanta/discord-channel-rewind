@@ -1,0 +1,58 @@
+name: Deploy Bot & Collector Job to Cloud Run
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "core/**"
+      - "collector/**"
+      - "bot/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - ".github/workflows/deploy-bot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy-bot:
+    runs-on: ubuntu-latest
+    env:
+      REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+      IMAGE_URI: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/rewind/bot:${{ github.sha }}
+      IMAGE_LATEST: ${{ vars.GCP_REGION || 'us-central1' }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/rewind/bot:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_WIF_SERVICE_ACCOUNT }}
+
+      - name: Setup gcloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${{ env.REGION }}-docker.pkg.dev" --quiet
+
+      - name: Build and push shared container image
+        run: |
+          docker build -t "${{ env.IMAGE_URI }}" -t "${{ env.IMAGE_LATEST }}" .
+          docker push "${{ env.IMAGE_URI }}"
+          docker push "${{ env.IMAGE_LATEST }}"
+
+      - name: Update Cloud Run Collector Job
+        run: |
+          gcloud run jobs update rewind-collector-job \
+            --image="${{ env.IMAGE_URI }}" \
+            --region="${{ env.REGION }}"
+
+      - name: Update Cloud Run HTTP Interactions Service
+        run: |
+          gcloud run services update rewind-interactions \
+            --image="${{ env.IMAGE_URI }}" \
+            --region="${{ env.REGION }}"
