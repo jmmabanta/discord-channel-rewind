@@ -96,7 +96,7 @@ export async function runChannelCollection(
     ? createDiscordRestClient(options.discordBotToken)
     : undefined;
 
-  let channelName = options.channelId;
+  let channelName: string;
   let guildId: string | undefined;
 
   if (options.fromCache) {
