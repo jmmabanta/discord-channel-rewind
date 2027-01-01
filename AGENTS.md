@@ -5,7 +5,7 @@
 **Discord Channel Rewind** generates a "Greatest Hits" / "Rewind"-style slideshow website for a Discord text channel over a configurable calendar year.
 
 - **Architecture**: Official Discord REST API collector (`@discordjs/rest` + `discord-api-types/v10`, Bot token only) -> static JSON snapshot (`rewind.json`) + locally downloaded winning media/avatars -> host-agnostic static React slideshow (`web/dist/`) deployable locally or for free on GitHub Pages / Cloudflare Pages.
-- **Stack**: TypeScript monorepo (`pnpm` workspaces), Node.js 22 LTS, Vite + React 19, Vitest, ESLint, Prettier.
+- **Stack**: TypeScript monorepo (`pnpm` workspaces), Node.js 26, Vite + React 19, Vitest, ESLint, Prettier.
 - **Devcontainer**: All development, dependency installation, builds, linting, and tests run inside the Podman devcontainer (`.devcontainer/devcontainer.json`).
 
 ### Quick Start (`./start.sh`)
