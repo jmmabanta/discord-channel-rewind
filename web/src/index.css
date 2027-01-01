@@ -325,6 +325,21 @@ body,
   gap: 0.3rem;
 }
 
+/* ---------- Full-Window Story Viewport ---------- */
+
+.story-viewport {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  overflow: hidden;
+  background: #07090e;
+  user-select: none;
+  -webkit-user-select: none;
+  /* Let JS handle horizontal swipes while keeping vertical scroll and pinch-zoom native */
+  touch-action: pan-y pinch-zoom;
+}
+
 /* ---------- Category Theme Gradients ---------- */
 
 .story-theme-messages {
@@ -360,21 +375,6 @@ body,
 .story-theme-default {
   background:
     radial-gradient(circle at 25% 25%, rgba(99, 102, 241, 0.35), transparent 55%), #11131c;
-}
-
-/* ---------- Full-Window Story Viewport ---------- */
-
-.story-viewport {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100dvh;
-  overflow: hidden;
-  background: #07090e;
-  user-select: none;
-  -webkit-user-select: none;
-  /* Let JS handle horizontal swipes while keeping vertical scroll and pinch-zoom native */
-  touch-action: pan-y pinch-zoom;
 }
 
 /* Top HUD */

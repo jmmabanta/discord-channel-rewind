@@ -267,7 +267,7 @@ export function StorySlideView({
 
   if (slide.kind === "category-intro") {
     return (
-      <div className={`story-slide story-slide-intro ${meta.themeClass}`}>
+      <div className="story-slide story-slide-intro">
         <div className="story-intro-content">
           <span className="story-intro-icon" aria-hidden="true">
             {meta.icon}
@@ -280,7 +280,7 @@ export function StorySlideView({
 
   if (slide.kind === "empty-category") {
     return (
-      <div className={`story-slide story-slide-intro ${meta.themeClass}`}>
+      <div className="story-slide story-slide-intro">
         <div className="story-intro-content">
           <span className="story-intro-icon" aria-hidden="true">
             {meta.icon}
@@ -295,7 +295,7 @@ export function StorySlideView({
   if (slide.kind === "sender-spotlight") {
     const { item } = slide;
     return (
-      <div className={`story-slide story-slide-sender ${meta.themeClass}`}>
+      <div className="story-slide story-slide-sender">
         <div className="story-sender-container" data-story-interactive="true">
           <header className="story-sender-header">
             <div className="story-sender-identity">
@@ -335,7 +335,7 @@ export function StorySlideView({
 
   if (!isMediaSlide) {
     return (
-      <div className={`story-slide story-slide-text ${meta.themeClass}`}>
+      <div className="story-slide story-slide-text">
         <article className="story-quote-card">
           <div className="story-quote-top">
             <ReplyPreview replyTo={message.replyTo} variant="quote" />

@@ -685,7 +685,7 @@ export function StoryViewer({
 
   return (
     <div
-      className="story-viewport"
+      className={`story-viewport ${meta.themeClass}`}
       role="region"
       aria-label={`${meta.shortTitle} story slideshow`}
       onPointerDown={handlePointerDown}
