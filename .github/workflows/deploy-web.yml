@@ -32,6 +32,7 @@ jobs:
       - name: Build core and web
         env:
           VITE_DATA_BASE_URL: https://storage.googleapis.com/${{ vars.GCS_PUBLIC_BUCKET }}
+          VITE_DISCORD_APPLICATION_ID: ${{ vars.DISCORD_APPLICATION_ID }}
         run: |
           pnpm --filter @rewind/core build
           pnpm --filter @rewind/web build

@@ -81,9 +81,11 @@ Because Firebase requires a project to have **no Cloud Billing account linked** 
      }
    }
    ```
-4. Build `web/dist` pointing at your **GCP project's** public GCS bucket (use `env` inside `./start.sh exec` so `VITE_DATA_BASE_URL` reaches Vite inside the devcontainer), then log in and deploy:
+4. Build `web/dist` pointing at your **GCP project's** public GCS bucket (use `env` inside `./start.sh exec` so `VITE_DATA_BASE_URL` and optional `VITE_DISCORD_APPLICATION_ID` reach Vite inside the devcontainer), then log in and deploy:
    ```bash
-   ./start.sh exec env VITE_DATA_BASE_URL="https://storage.googleapis.com/your-gcp-project-id-rewind-public" \
+   ./start.sh exec env \
+     VITE_DATA_BASE_URL="https://storage.googleapis.com/your-gcp-project-id-rewind-public" \
+     VITE_DISCORD_APPLICATION_ID="your-discord-application-id" \
      pnpm --filter @rewind/web build
    npx firebase-tools login
    npx firebase-tools deploy --only hosting
@@ -107,6 +109,7 @@ Configure these GitHub Repository **Variables** and **Secrets** (_Settings -> Se
   - `FIREBASE_PROJECT_ID`: Your separate Firebase Spark project ID (hosting the static website)
   - `GCP_REGION`: `us-central1`
   - `GCS_PUBLIC_BUCKET`: `<gcp-project-id>-rewind-public`
+  - `DISCORD_APPLICATION_ID`: _(Optional)_ Your Discord App's public Application ID (from Discord Developer Portal -> _General Information_) to show the **Add to Discord** button on the root landing page
   - `GCP_WIF_PROVIDER`: `projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/github/providers/github-oidc` (must use the numeric `PROJECT_NUMBER`, not `PROJECT_ID`)
   - `GCP_WIF_SERVICE_ACCOUNT`: Your deployer service account email (e.g. `github-deployer@<gcp-project-id>.iam.gserviceaccount.com`)
 - **Secrets**:
