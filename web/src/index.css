@@ -1590,14 +1590,39 @@ body,
   color: inherit;
   font: inherit;
   cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.discord-spoiler-inner {
+  transition: opacity 0.15s ease;
 }
 
 .discord-spoiler[data-revealed="false"] .discord-spoiler-inner {
   opacity: 0;
+  pointer-events: none;
+  user-select: none;
 }
 
 .discord-spoiler[data-revealed="true"] {
   background: rgba(255, 255, 255, 0.08);
+}
+
+.discord-spoiler[data-revealed="true"] .discord-spoiler-inner {
+  opacity: 1;
+  pointer-events: auto;
+  user-select: auto;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .discord-spoiler:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .discord-spoiler:hover .discord-spoiler-inner {
+    opacity: 1;
+    pointer-events: auto;
+    user-select: auto;
+  }
 }
 
 .discord-link {

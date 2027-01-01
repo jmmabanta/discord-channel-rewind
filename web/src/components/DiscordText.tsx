@@ -6,6 +6,15 @@ import {
   type DiscordContentNode,
 } from "@rewind/core";
 import { useSnapshotAssets } from "./SnapshotAssetsContext";
+import {
+  INITIAL_SPOILER_STATE,
+  isSpoilerShown,
+  onSpoilerClick,
+  onSpoilerClickCapture,
+  onSpoilerPointerEnter,
+  onSpoilerPointerLeave,
+  type SpoilerState,
+} from "./spoilerBehavior";
 
 function InlineCustomEmoji({ name, asset }: { name: string; asset?: CustomEmojiAsset }) {
   const [failed, setFailed] = useState(false);
@@ -27,22 +36,52 @@ function InlineCustomEmoji({ name, asset }: { name: string; asset?: CustomEmojiA
 }
 
 function DiscordSpoiler({ children }: { children: ReactNode }) {
-  const [revealed, setRevealed] = useState(false);
+  const [state, setState] = useState<SpoilerState>(INITIAL_SPOILER_STATE);
+  const shown = isSpoilerShown(state);
 
   return (
-    <button
-      type="button"
+    <span
+      role="button"
+      tabIndex={0}
       className="discord-spoiler"
-      data-revealed={String(revealed)}
+      data-revealed={String(shown)}
       data-story-interactive="true"
-      aria-label={revealed ? "Spoiler revealed" : "Reveal spoiler"}
+      aria-expanded={shown}
+      aria-label={shown ? "Spoiler revealed" : "Reveal spoiler"}
+      onPointerEnter={(event) => {
+        setState((prev) => onSpoilerPointerEnter(prev, event.pointerType));
+      }}
+      onPointerLeave={(event) => {
+        setState((prev) => onSpoilerPointerLeave(prev, event.pointerType));
+      }}
+      onClickCapture={(event) => {
+        const result = onSpoilerClickCapture(state);
+        if (result.blockNavigation) {
+          event.preventDefault();
+          event.stopPropagation();
+          setState(result.nextState);
+        }
+      }}
       onClick={(event) => {
         event.stopPropagation();
-        setRevealed((prev) => !prev);
+        const clickedLink = event.target instanceof Element && Boolean(event.target.closest("a"));
+        setState((prev) => onSpoilerClick(prev, clickedLink));
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) {
+          return;
+        }
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          event.stopPropagation();
+          setState((prev) => ({ ...prev, revealed: !prev.revealed }));
+        }
       }}
     >
-      <span className="discord-spoiler-inner">{children}</span>
-    </button>
+      <span className="discord-spoiler-inner" aria-hidden={!shown}>
+        {children}
+      </span>
+    </span>
   );
 }
 

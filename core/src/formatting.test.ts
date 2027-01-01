@@ -83,6 +83,22 @@ describe("parseDiscordContent", () => {
     const nodes = parseDiscordContent("```ts\nconst x = **1**;\n```");
     expect(nodes).toEqual([{ type: "code-block", language: "ts", code: "const x = **1**;" }]);
   });
+
+  it("parses links nested inside spoilers", () => {
+    const nodes = parseDiscordContent("||https://example.com/secret||");
+    expect(nodes).toEqual([
+      {
+        type: "spoiler",
+        children: [
+          {
+            type: "link",
+            url: "https://example.com/secret",
+            label: "https://example.com/secret",
+          },
+        ],
+      },
+    ]);
+  });
 });
 
 describe("formatDiscordTimestamp", () => {
