@@ -1,7 +1,9 @@
 import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { REST } from "@discordjs/rest";
 import type { RewindSnapshot } from "@rewind/core";
+import { MessageType, type APIMessage } from "discord-api-types/v10";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { enrichAndDownloadWinningSnapshot } from "./enrich.js";
 
@@ -157,5 +159,130 @@ describe("enrichAndDownloadWinningSnapshot", () => {
       );
       expect(msg.mediaItems[1]?.localPath).toBeUndefined();
     }
+  });
+
+  it("backfills replyTo for legacy cached winning messages via REST and downloads reply avatar & thumbnail", async () => {
+    const snapshotDir = await mkdtemp(path.join(os.tmpdir(), "rewind-enrich-reply-"));
+    tempDirs.push(snapshotDir);
+
+    const freshReplyMsg: APIMessage = {
+      id: "1",
+      type: MessageType.Reply,
+      channel_id: "100",
+      author: {
+        id: "u1",
+        username: "alice",
+        global_name: "Alice",
+        discriminator: "0",
+        avatar: "a1",
+      },
+      content: "Great shot!",
+      timestamp: "2026-06-01T00:00:00.000Z",
+      edited_timestamp: null,
+      tts: false,
+      mention_everyone: false,
+      mentions: [],
+      mention_roles: [],
+      attachments: [],
+      embeds: [],
+      pinned: false,
+      message_reference: { message_id: "90", channel_id: "100", guild_id: "g1" },
+      referenced_message: {
+        id: "90",
+        type: MessageType.Default,
+        channel_id: "100",
+        author: {
+          id: "u2",
+          username: "bob",
+          global_name: "Bob",
+          discriminator: "0",
+          avatar: "b2",
+        },
+        content: "Check <@333444555666777888> <:wave:777888999000111222>",
+        timestamp: "2026-05-31T23:00:00.000Z",
+        edited_timestamp: null,
+        tts: false,
+        mention_everyone: false,
+        mentions: [],
+        mention_roles: [],
+        attachments: [
+          {
+            id: "att-90",
+            filename: "reply-pic.png",
+            size: 512,
+            url: "https://cdn.discordapp.com/attachments/1/90/reply-pic.png",
+            proxy_url: "https://media.discordapp.net/attachments/1/90/reply-pic.png",
+            content_type: "image/png",
+          },
+        ],
+        embeds: [],
+        pinned: false,
+      },
+    };
+
+    const mockRest = {
+      get: vi.fn(async (route: string) => {
+        if (route === "/channels/100/messages/1") {
+          return freshReplyMsg;
+        }
+        if (route === "/guilds/g1/members/u2") {
+          return { nick: "Bobby", user: { id: "u2", username: "bob", avatar: "b2" } };
+        }
+        if (route === "/guilds/g1/members/333444555666777888") {
+          return {
+            nick: "Charlie",
+            user: { id: "333444555666777888", username: "charlie" },
+          };
+        }
+        if (route === "/guilds/g1/members/u1") {
+          return { nick: "AliceNick", user: { id: "u1", username: "alice", avatar: "a1" } };
+        }
+        throw new Error(`Unexpected route: ${route}`);
+      }),
+    } as unknown as REST;
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        return new Response(new Uint8Array([137, 80, 78, 71]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        });
+      }),
+    );
+
+    const snapshot = createMinimalSnapshot();
+    const warnings: string[] = [];
+
+    await enrichAndDownloadWinningSnapshot(snapshot, {
+      rest: mockRest,
+      guildId: "g1",
+      channelId: "100",
+      token: "tok123",
+      snapshotDir,
+      mediaMaxBytes: 5 * 1024 * 1024,
+      warnings,
+    });
+
+    const cat = snapshot.categories[0];
+    expect(cat?.kind).toBe("ranked-messages");
+    if (cat?.kind === "ranked-messages") {
+      const msg = cat.items[0]!.message;
+      expect(msg.replyTo).toMatchObject({
+        status: "ok",
+        id: "90",
+        authorId: "u2",
+        authorName: "Bobby",
+        authorAvatarUrl: "./data/rewinds/tok123/assets/avatars/u2.png",
+        mediaKind: "image",
+      });
+      expect(msg.replyTo?.thumbnailLocalPath).toMatch(
+        /^\.\/data\/rewinds\/tok123\/assets\/thumbs\/[a-f0-9]+\.png$/,
+      );
+    }
+    expect(snapshot.resolvedMentions?.users["333444555666777888"]).toBe("Charlie");
+    expect(snapshot.customEmojis?.["777888999000111222"]?.localPath).toBe(
+      "./data/rewinds/tok123/assets/emojis/777888999000111222.png",
+    );
   });
 });

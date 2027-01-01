@@ -17,6 +17,7 @@ import {
   type APIRole,
 } from "discord-api-types/v10";
 import { withTransientRetry } from "./fetcher.js";
+import { extractReplyReference } from "./normalize.js";
 import { isDiscordCdnUrlExpiring } from "./snowflake.js";
 
 const USER_MENTION_RE = /<@!?(\d{15,22})>/g;
@@ -210,9 +211,18 @@ export async function enrichAndDownloadWinningSnapshot(
   // Ensure assets root exists without deleting it (prevents watcher/serving races during live refresh)
   await mkdir(assetsRootDir, { recursive: true });
 
-  // Step A: Refresh expiring Discord CDN video URLs for winning messages (do NOT download videos)
+  // Step A: Refresh expiring Discord CDN video URLs, backfill legacy replyTo, and refresh expiring reply thumbnails
   if (rest) {
-    const messagesNeedingRefresh = new Map<string, string>();
+    const messagesToFetch = new Map<
+      string,
+      {
+        channelId: string;
+        needsVideoRefresh: boolean;
+        needsReplyBackfill: boolean;
+        needsReplyThumbRefresh: boolean;
+      }
+    >();
+
     for (const msg of winningMessages) {
       const hasExpiringVideo = msg.mediaItems.some(
         (item) =>
@@ -220,33 +230,63 @@ export async function enrichAndDownloadWinningSnapshot(
             (classifyMediaItem(item) === "video" && item.kind !== "external-video")) &&
           isDiscordCdnUrlExpiring(item.url),
       );
-      if (hasExpiringVideo && !messagesNeedingRefresh.has(msg.id)) {
-        messagesNeedingRefresh.set(msg.id, msg.channelId ?? channelId);
+      const needsReplyBackfill = msg.replyTo === undefined;
+      const needsReplyThumbRefresh =
+        msg.replyTo?.status === "ok" &&
+        Boolean(msg.replyTo.thumbnailUrl) &&
+        isDiscordCdnUrlExpiring(msg.replyTo.thumbnailUrl!);
+
+      if (hasExpiringVideo || needsReplyBackfill || needsReplyThumbRefresh) {
+        const existing = messagesToFetch.get(msg.id);
+        if (existing) {
+          existing.needsVideoRefresh ||= hasExpiringVideo;
+          existing.needsReplyBackfill ||= needsReplyBackfill;
+          existing.needsReplyThumbRefresh ||= needsReplyThumbRefresh;
+        } else {
+          messagesToFetch.set(msg.id, {
+            channelId: msg.channelId ?? channelId,
+            needsVideoRefresh: hasExpiringVideo,
+            needsReplyBackfill,
+            needsReplyThumbRefresh,
+          });
+        }
       }
     }
 
-    for (const [msgId, targetChannelId] of messagesNeedingRefresh.entries()) {
+    for (const [msgId, fetchInfo] of messagesToFetch.entries()) {
       try {
         const fresh = (await withTransientRetry(() =>
-          rest.get(Routes.channelMessage(targetChannelId, msgId)),
+          rest.get(Routes.channelMessage(fetchInfo.channelId, msgId)),
         )) as APIMessage;
         const freshAttachments = fresh.attachments ?? [];
-        if (freshAttachments.length === 0) continue;
+        const extractedReply =
+          fetchInfo.needsReplyBackfill || fetchInfo.needsReplyThumbRefresh
+            ? extractReplyReference(fresh, guildId, fetchInfo.channelId)
+            : undefined;
 
         for (const msg of winningMessages) {
           if (msg.id !== msgId) continue;
-          for (const item of msg.mediaItems) {
-            if (item.kind === "external-video") continue;
-            const match =
-              freshAttachments.find((a) => item.filename && a.filename === item.filename) ??
-              freshAttachments.find((a) => a.content_type === item.contentType);
-            if (match?.url) {
-              item.url = match.url;
+          if (fetchInfo.needsVideoRefresh && freshAttachments.length > 0) {
+            for (const item of msg.mediaItems) {
+              if (item.kind === "external-video") continue;
+              const match =
+                freshAttachments.find((a) => item.filename && a.filename === item.filename) ??
+                freshAttachments.find((a) => a.content_type === item.contentType);
+              if (match?.url) {
+                item.url = match.url;
+              }
             }
+          }
+          if (fetchInfo.needsReplyBackfill || fetchInfo.needsReplyThumbRefresh) {
+            msg.replyTo = extractedReply;
           }
         }
       } catch {
-        warnings.push(`Could not refresh video URL for message ${msgId} (may have been deleted).`);
+        if (fetchInfo.needsVideoRefresh) {
+          warnings.push(
+            `Could not refresh video URL for message ${msgId} (may have been deleted).`,
+          );
+        }
       }
     }
   }
@@ -265,18 +305,17 @@ export async function enrichAndDownloadWinningSnapshot(
     }
   }
 
-  for (const msg of winningMessages) {
-    userIds.add(msg.authorId);
-    for (const match of msg.content.matchAll(USER_MENTION_RE)) {
+  const scanContentTokens = (content: string) => {
+    for (const match of content.matchAll(USER_MENTION_RE)) {
       if (match[1]) userIds.add(match[1]);
     }
-    for (const match of msg.content.matchAll(CHANNEL_MENTION_RE)) {
+    for (const match of content.matchAll(CHANNEL_MENTION_RE)) {
       if (match[1]) channelIds.add(match[1]);
     }
-    for (const match of msg.content.matchAll(ROLE_MENTION_RE)) {
+    for (const match of content.matchAll(ROLE_MENTION_RE)) {
       if (match[1]) roleIds.add(match[1]);
     }
-    for (const match of msg.content.matchAll(CUSTOM_EMOJI_RE)) {
+    for (const match of content.matchAll(CUSTOM_EMOJI_RE)) {
       const animated = match[1] === "a";
       const name = match[2] ?? "emoji";
       const id = match[3];
@@ -287,6 +326,19 @@ export async function enrichAndDownloadWinningSnapshot(
           animated,
           url: `https://cdn.discordapp.com/emojis/${id}.${animated ? "gif" : "webp"}?size=96`,
         };
+      }
+    }
+  };
+
+  for (const msg of winningMessages) {
+    userIds.add(msg.authorId);
+    scanContentTokens(msg.content);
+    if (msg.replyTo?.status === "ok") {
+      if (msg.replyTo.authorId) {
+        userIds.add(msg.replyTo.authorId);
+      }
+      if (msg.replyTo.content) {
+        scanContentTokens(msg.replyTo.content);
       }
     }
     for (const reaction of msg.reactions ?? []) {
@@ -308,10 +360,15 @@ export async function enrichAndDownloadWinningSnapshot(
     roles: {},
   };
 
-  // Pre-seed user names from known winning authors
+  // Pre-seed user names from known winning authors & replied-to authors
   for (const msg of winningMessages) {
     if (!resolvedMentions.users[msg.authorId]) {
       resolvedMentions.users[msg.authorId] = msg.authorName;
+    }
+    if (msg.replyTo?.status === "ok" && msg.replyTo.authorId && msg.replyTo.authorName) {
+      if (!resolvedMentions.users[msg.replyTo.authorId]) {
+        resolvedMentions.users[msg.replyTo.authorId] = msg.replyTo.authorName;
+      }
     }
   }
 
@@ -319,6 +376,11 @@ export async function enrichAndDownloadWinningSnapshot(
   for (const msg of winningMessages) {
     if (msg.authorAvatarUrl && !preferredAvatars.has(msg.authorId)) {
       preferredAvatars.set(msg.authorId, msg.authorAvatarUrl);
+    }
+    if (msg.replyTo?.status === "ok" && msg.replyTo.authorId && msg.replyTo.authorAvatarUrl) {
+      if (!preferredAvatars.has(msg.replyTo.authorId)) {
+        preferredAvatars.set(msg.replyTo.authorId, msg.replyTo.authorAvatarUrl);
+      }
     }
   }
 
@@ -388,11 +450,17 @@ export async function enrichAndDownloadWinningSnapshot(
       );
     }
 
-    // Apply resolved server nicknames back to winning messages & sender spotlights
+    // Apply resolved server nicknames back to winning messages, replies, & sender spotlights
     for (const msg of winningMessages) {
       const resolved = resolvedMentions.users[msg.authorId];
       if (resolved) {
         msg.authorName = resolved;
+      }
+      if (msg.replyTo?.status === "ok" && msg.replyTo.authorId) {
+        const resolvedReplyAuthor = resolvedMentions.users[msg.replyTo.authorId];
+        if (resolvedReplyAuthor) {
+          msg.replyTo.authorName = resolvedReplyAuthor;
+        }
       }
     }
     for (const cat of snapshot.categories) {
@@ -432,6 +500,12 @@ export async function enrichAndDownloadWinningSnapshot(
     const localAvatar = downloadedAvatars.get(msg.authorId);
     if (localAvatar) {
       msg.authorAvatarUrl = localAvatar;
+    }
+    if (msg.replyTo?.status === "ok" && msg.replyTo.authorId) {
+      const localReplyAvatar = downloadedAvatars.get(msg.replyTo.authorId);
+      if (localReplyAvatar) {
+        msg.replyTo.authorAvatarUrl = localReplyAvatar;
+      }
     }
   }
   for (const cat of snapshot.categories) {
@@ -520,6 +594,27 @@ export async function enrichAndDownloadWinningSnapshot(
         if (localPath) {
           item.localPath = localPath;
         }
+      }
+    }
+
+    if (msg.replyTo?.status === "ok" && msg.replyTo.thumbnailUrl) {
+      let localThumb = downloadedThumbs.get(msg.replyTo.thumbnailUrl);
+      if (!localThumb) {
+        const result = await downloadAsset(
+          msg.replyTo.thumbnailUrl,
+          path.join(assetsRootDir, "thumbs"),
+          hashUrl(msg.replyTo.thumbnailUrl),
+          mediaMaxBytes,
+          "jpg",
+        );
+        if (result) {
+          keptFiles.add(path.resolve(result.filePath));
+          localThumb = `${publicAssetsBase}/thumbs/${result.filename}`;
+          downloadedThumbs.set(msg.replyTo.thumbnailUrl, localThumb);
+        }
+      }
+      if (localThumb) {
+        msg.replyTo.thumbnailLocalPath = localThumb;
       }
     }
   }

@@ -3,7 +3,9 @@ import {
   type MediaItem,
   type MediaType,
   type MessageReaction,
+  type ReplyMediaKind,
   type RewindMessage,
+  type RewindReplyReference,
 } from "@rewind/core";
 import { MessageType, type APIEmbed, type APIMessage } from "discord-api-types/v10";
 
@@ -174,11 +176,11 @@ function extractEmbedMediaItem(embed: APIEmbed): { item?: MediaItem; sourceUrl?:
   return {};
 }
 
-export function normalizeDiscordMessage(
-  raw: APIMessage,
-  guildId: string | undefined,
-  channelId: string,
-): RewindMessage {
+function extractMessageMediaAndContent(raw: APIMessage): {
+  content: string;
+  mediaItems: MediaItem[];
+  mediaType: MediaType;
+} {
   const mediaItems: MediaItem[] = [];
   const seenUrls = new Set<string>();
   const embedSourceUrls = new Set<string>();
@@ -241,6 +243,95 @@ export function normalizeDiscordMessage(
     mediaType = "picture";
   }
 
+  return { content, mediaItems, mediaType };
+}
+
+export function extractReplyReference(
+  raw: APIMessage,
+  guildId: string | undefined,
+  fallbackChannelId: string,
+): RewindReplyReference | null {
+  if (raw.type !== MessageType.Reply) {
+    return null;
+  }
+
+  const refId = raw.message_reference?.message_id;
+  const refChannelId = raw.message_reference?.channel_id ?? fallbackChannelId;
+  const refGuildId = raw.message_reference?.guild_id ?? guildId;
+
+  if (raw.referenced_message === null) {
+    return {
+      status: "deleted",
+      ...(refId ? { id: refId } : {}),
+      ...(refChannelId ? { channelId: refChannelId } : {}),
+    };
+  }
+
+  if (raw.referenced_message === undefined) {
+    return {
+      status: "unavailable",
+      ...(refId ? { id: refId } : {}),
+      ...(refChannelId ? { channelId: refChannelId } : {}),
+    };
+  }
+
+  const ref = raw.referenced_message;
+  if (ref.author?.bot === true || Boolean(ref.webhook_id)) {
+    return null;
+  }
+
+  const { content, mediaItems } = extractMessageMediaAndContent(ref);
+
+  let mediaKind: ReplyMediaKind | undefined;
+  let thumbnailUrl: string | undefined;
+
+  const gifvItem = mediaItems.find((item) => item.kind === "gifv");
+  const videoItem = mediaItems.find(
+    (item) =>
+      item.kind === "video" ||
+      item.kind === "external-video" ||
+      classifyMediaItem(item) === "video",
+  );
+  const pictureItem = mediaItems.find((item) => classifyMediaItem(item) === "picture");
+
+  if (gifvItem) {
+    mediaKind = "gif";
+    thumbnailUrl =
+      gifvItem.thumbnailUrl ??
+      (!/\.(mp4|webm)(?:$|\?)/i.test(gifvItem.url) ? gifvItem.url : undefined);
+  } else if (videoItem) {
+    mediaKind = "video";
+    thumbnailUrl = videoItem.thumbnailUrl;
+  } else if (pictureItem) {
+    mediaKind = "image";
+    thumbnailUrl = pictureItem.thumbnailUrl ?? pictureItem.url;
+  } else if ((ref.attachments?.length ?? 0) > 0 || (ref.sticker_items?.length ?? 0) > 0) {
+    mediaKind = "attachment";
+  }
+
+  const targetChannelId = ref.channel_id ?? refChannelId;
+
+  return {
+    status: "ok",
+    id: ref.id,
+    channelId: targetChannelId,
+    authorId: ref.author.id,
+    authorName: ref.author.global_name ?? ref.author.username,
+    authorAvatarUrl: buildUserAvatarUrl(ref.author.id, ref.author.avatar, ref.author.discriminator),
+    content,
+    ...(mediaKind ? { mediaKind } : {}),
+    ...(thumbnailUrl ? { thumbnailUrl } : {}),
+    jumpUrl: `https://discord.com/channels/${refGuildId ?? "@me"}/${targetChannelId}/${ref.id}`,
+  };
+}
+
+export function normalizeDiscordMessage(
+  raw: APIMessage,
+  guildId: string | undefined,
+  channelId: string,
+): RewindMessage {
+  const { content, mediaItems, mediaType } = extractMessageMediaAndContent(raw);
+
   const reactions: MessageReaction[] = (raw.reactions ?? []).map((reaction) => {
     if (reaction.emoji.id) {
       return {
@@ -272,5 +363,6 @@ export function normalizeDiscordMessage(
     mediaType,
     mediaItems,
     jumpUrl: `https://discord.com/channels/${guildId ?? "@me"}/${channelId}/${raw.id}`,
+    replyTo: extractReplyReference(raw, guildId, channelId),
   };
 }

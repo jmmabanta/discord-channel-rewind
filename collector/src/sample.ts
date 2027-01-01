@@ -1,4 +1,10 @@
-import type { MediaItem, MediaType, MessageReaction, RewindMessage } from "@rewind/core";
+import type {
+  MediaItem,
+  MediaType,
+  MessageReaction,
+  RewindMessage,
+  RewindReplyReference,
+} from "@rewind/core";
 
 interface SampleAuthor {
   id: string;
@@ -47,6 +53,7 @@ interface SampleMessageInput {
   reactions: MessageReaction[];
   mediaType?: MediaType;
   mediaItems?: MediaItem[];
+  replyTo?: RewindReplyReference | null;
 }
 
 function makeSampleMessage(input: SampleMessageInput): RewindMessage {
@@ -64,6 +71,7 @@ function makeSampleMessage(input: SampleMessageInput): RewindMessage {
     mediaType: input.mediaType ?? "text",
     mediaItems: input.mediaItems ?? [],
     jumpUrl: `https://discord.com/channels/0/0/${input.id}`,
+    ...(input.replyTo !== undefined ? { replyTo: input.replyTo } : {}),
   };
 }
 
@@ -145,6 +153,16 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "😂", count: 8 },
         { emoji: "🫡", count: 3 },
       ],
+      replyTo: {
+        status: "ok",
+        id: "1001",
+        authorId: AUTHORS.alex.id,
+        authorName: AUTHORS.alex.name,
+        authorAvatarUrl: AUTHORS.alex.avatarUrl,
+        content:
+          "We finally shipped v2.0 on a Friday afternoon and ||ZERO alerts fired|| all weekend. Is this real life?",
+        jumpUrl: "https://discord.com/channels/0/0/1001",
+      },
     }),
     makeSampleMessage({
       id: "1004",
@@ -180,6 +198,16 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "🍩", count: 9 },
         { emoji: "😭", count: 6 },
       ],
+      replyTo: {
+        status: "ok",
+        id: "1002",
+        authorId: AUTHORS.maya.id,
+        authorName: AUTHORS.maya.name,
+        authorAvatarUrl: AUTHORS.maya.avatarUrl,
+        content:
+          "Hot take: putting a sticky note on your monitor is still the highest-throughput task manager ever invented.",
+        jumpUrl: "https://discord.com/channels/0/0/1002",
+      },
     }),
     makeSampleMessage({
       id: "1007",
@@ -200,6 +228,10 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "🔦", count: 7 },
         { emoji: "😱", count: 5 },
       ],
+      replyTo: {
+        status: "deleted",
+        id: "999",
+      },
     }),
     makeSampleMessage({
       id: "1009",
@@ -269,6 +301,17 @@ export function createSampleMessages(year: number): RewindMessage[] {
         makePicsumItem("rewind-desk-setup", 800, 600, "desk-setup-1.jpg"),
         makePicsumItem("rewind-desk-setup-after", 800, 600, "desk-setup-2.jpg"),
       ],
+      replyTo: {
+        status: "ok",
+        id: "2001",
+        authorId: AUTHORS.maya.id,
+        authorName: AUTHORS.maya.name,
+        authorAvatarUrl: AUTHORS.maya.avatarUrl,
+        content: "Golden hour at the ridge trail — worth every single blister.",
+        mediaKind: "image",
+        thumbnailUrl: "https://picsum.photos/seed/rewind-ridge-sunset/900/560",
+        jumpUrl: "https://discord.com/channels/0/0/2001",
+      },
     }),
     makeSampleMessage({
       id: "2003",
@@ -390,6 +433,17 @@ export function createSampleMessages(year: number): RewindMessage[] {
       ],
       mediaType: "video",
       mediaItems: [makeSoundVideoItem("oceans", "coastal-waves.mp4")],
+      replyTo: {
+        status: "ok",
+        id: "2003",
+        authorId: AUTHORS.sam.id,
+        authorName: AUTHORS.sam.name,
+        authorAvatarUrl: AUTHORS.sam.avatarUrl,
+        content: "Saturday morning coffee + foggy harbor view.",
+        mediaKind: "image",
+        thumbnailUrl: "https://picsum.photos/seed/rewind-harbor-coffee/800/500",
+        jumpUrl: "https://discord.com/channels/0/0/2003",
+      },
     }),
     makeSampleMessage({
       id: "3002",

@@ -147,4 +147,96 @@ describe("normalizeDiscordMessage", () => {
       providerName: "Reddit",
     });
   });
+
+  it("extracts human reply references with media thumbnails and ignores bot/webhook replies", () => {
+    const humanReply = makeApiMessage({
+      id: "200",
+      type: MessageType.Reply,
+      content: "So true!",
+      message_reference: { message_id: "100", channel_id: "chan-1", guild_id: "guild-1" },
+      referenced_message: makeApiMessage({
+        id: "100",
+        channel_id: "chan-1",
+        author: {
+          id: "222",
+          username: "bob",
+          global_name: "Bob",
+          discriminator: "0",
+          avatar: "bobhash",
+        },
+        content: "Look at this sunset",
+        attachments: [
+          {
+            id: "att-1",
+            filename: "sunset.jpg",
+            size: 1024,
+            url: "https://cdn.discordapp.com/attachments/1/2/sunset.jpg",
+            proxy_url: "https://media.discordapp.net/attachments/1/2/sunset.jpg",
+            content_type: "image/jpeg",
+          },
+        ],
+      }),
+    });
+
+    const normalizedHuman = normalizeDiscordMessage(humanReply, "guild-1", "chan-1");
+    expect(normalizedHuman.replyTo).toEqual({
+      status: "ok",
+      id: "100",
+      channelId: "chan-1",
+      authorId: "222",
+      authorName: "Bob",
+      authorAvatarUrl: "https://cdn.discordapp.com/avatars/222/bobhash.png?size=128",
+      content: "Look at this sunset",
+      mediaKind: "image",
+      thumbnailUrl: "https://cdn.discordapp.com/attachments/1/2/sunset.jpg",
+      jumpUrl: "https://discord.com/channels/guild-1/chan-1/100",
+    });
+
+    const botReply = makeApiMessage({
+      id: "201",
+      type: MessageType.Reply,
+      content: "good bot",
+      message_reference: { message_id: "101", channel_id: "chan-1" },
+      referenced_message: makeApiMessage({
+        id: "101",
+        author: {
+          id: "333",
+          username: "helperbot",
+          global_name: null,
+          discriminator: "0",
+          avatar: null,
+          bot: true,
+        },
+      }),
+    });
+    expect(normalizeDiscordMessage(botReply, "guild-1", "chan-1").replyTo).toBeNull();
+
+    const deletedReply = makeApiMessage({
+      id: "202",
+      type: MessageType.Reply,
+      content: "wait what?",
+      message_reference: { message_id: "102", channel_id: "chan-1" },
+      referenced_message: null,
+    });
+    expect(normalizeDiscordMessage(deletedReply, "guild-1", "chan-1").replyTo).toEqual({
+      status: "deleted",
+      id: "102",
+      channelId: "chan-1",
+    });
+
+    const unavailableReply = makeApiMessage({
+      id: "203",
+      type: MessageType.Reply,
+      content: "hmm",
+      message_reference: { message_id: "103", channel_id: "chan-1" },
+    });
+    expect(normalizeDiscordMessage(unavailableReply, "guild-1", "chan-1").replyTo).toEqual({
+      status: "unavailable",
+      id: "103",
+      channelId: "chan-1",
+    });
+
+    const defaultMsg = makeApiMessage({ id: "204", type: MessageType.Default });
+    expect(normalizeDiscordMessage(defaultMsg, "guild-1", "chan-1").replyTo).toBeNull();
+  });
 });
