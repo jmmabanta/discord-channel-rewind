@@ -17,7 +17,7 @@ import {
   type CollectionProgress,
 } from "./discord/fetcher.js";
 import { getYearWindowUtcMs } from "./discord/snowflake.js";
-import { createSampleMessages } from "./sample.js";
+import { createSampleCustomEmojis, createSampleMessages } from "./sample.js";
 
 export { loadConfig, loadRootEnv, verifyBotAccess };
 export type { BotPreflightReport, CollectionProgress, CollectorConfig };
@@ -41,6 +41,7 @@ export async function writeSampleSnapshot(options: {
     timezone: options.rewindTimezone,
     channelName: "sample-channel",
   });
+  snapshot.customEmojis = createSampleCustomEmojis();
 
   const baseDir = options.baseDir ?? findWorkspaceRoot();
   const snapshotDir = path.resolve(baseDir, options.outputDir, "rewinds", "sample");

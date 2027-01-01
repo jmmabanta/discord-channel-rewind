@@ -1,10 +1,57 @@
 import type {
+  CustomEmojiAsset,
   MediaItem,
   MediaType,
   MessageReaction,
   RewindMessage,
   RewindReplyReference,
 } from "@rewind/core";
+
+const SHIPIT_SVG_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#312e81"/><path d="M32 10c9 7 14 17 14 27l-7 4-7-5-7 5-7-4c0-10 5-20 14-27z" fill="#38bdf8"/><circle cx="32" cy="27" r="5" fill="#fef08a"/><path d="M26 44l6 10 6-10H26z" fill="#f97316"/></svg>',
+)}`;
+
+const PARTYBLOB_SVG_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f472b6"/><stop offset="50%" stop-color="#a855f7"/><stop offset="100%" stop-color="#22d3ee"/></linearGradient></defs><path d="M14 40c0-14 8-24 19-24 12 0 18 9 18 22 0 10-7 14-19 14-11 0-18-4-18-12z" fill="url(#g)"/><circle cx="26" cy="31" r="3.2" fill="#0f172a"/><circle cx="39" cy="31" r="3.2" fill="#0f172a"/><path d="M27 39c3 4 9 4 12 0" fill="none" stroke="#0f172a" stroke-width="3" stroke-linecap="round"/><path d="M18 17l5 2-3 4zm27-3l-2 5 5 1z" fill="#fde047"/></svg>',
+)}`;
+
+const SAMPLE_CUSTOM_EMOJIS = {
+  shipit: {
+    id: "900000000000000001",
+    name: "shipit",
+    animated: false,
+    url: SHIPIT_SVG_DATA_URI,
+    localPath: SHIPIT_SVG_DATA_URI,
+  },
+  partyblob: {
+    id: "900000000000000002",
+    name: "partyblob",
+    animated: false,
+    url: PARTYBLOB_SVG_DATA_URI,
+    localPath: PARTYBLOB_SVG_DATA_URI,
+  },
+} as const satisfies Record<string, CustomEmojiAsset>;
+
+export function createSampleCustomEmojis(): Record<string, CustomEmojiAsset> {
+  return {
+    [SAMPLE_CUSTOM_EMOJIS.shipit.id]: { ...SAMPLE_CUSTOM_EMOJIS.shipit },
+    [SAMPLE_CUSTOM_EMOJIS.partyblob.id]: { ...SAMPLE_CUSTOM_EMOJIS.partyblob },
+  };
+}
+
+function makeCustomReaction(
+  key: keyof typeof SAMPLE_CUSTOM_EMOJIS,
+  count: number,
+): MessageReaction {
+  const asset = SAMPLE_CUSTOM_EMOJIS[key];
+  return {
+    emoji: `:${asset.name}:`,
+    count,
+    emojiId: asset.id,
+    animated: asset.animated,
+    localIconPath: asset.localPath,
+  };
+}
 
 interface SampleAuthor {
   id: string;
@@ -126,6 +173,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       timestamp: `${year}-03-14T18:30:00.000Z`,
       reactions: [
         { emoji: "🎉", count: 14 },
+        makeCustomReaction("shipit", 12),
         { emoji: "🔥", count: 11 },
         { emoji: "🙏", count: 6 },
       ],
@@ -139,6 +187,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       reactions: [
         { emoji: "😂", count: 12 },
         { emoji: "💯", count: 9 },
+        makeCustomReaction("partyblob", 8),
         { emoji: "👀", count: 4 },
       ],
     }),
@@ -184,6 +233,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       timestamp: `${year}-06-28T20:15:00.000Z`,
       reactions: [
         { emoji: "😂", count: 11 },
+        makeCustomReaction("shipit", 8),
         { emoji: "🔥", count: 6 },
       ],
     }),
@@ -282,6 +332,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "😍", count: 15 },
         { emoji: "🌄", count: 9 },
         { emoji: "🔥", count: 8 },
+        makeCustomReaction("partyblob", 7),
       ],
       mediaType: "picture",
       mediaItems: [makePicsumItem("rewind-ridge-sunset", 900, 560, "ridge-sunset.jpg")],
@@ -293,6 +344,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       timestamp: `${year}-02-18T19:45:00.000Z`,
       reactions: [
         { emoji: "✨", count: 12 },
+        makeCustomReaction("shipit", 11),
         { emoji: "🔥", count: 10 },
         { emoji: "👏", count: 5 },
       ],
@@ -428,6 +480,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       timestamp: `${year}-10-05T15:00:00.000Z`,
       reactions: [
         { emoji: "🎬", count: 10 },
+        makeCustomReaction("shipit", 10),
         { emoji: "🔥", count: 8 },
         { emoji: "👏", count: 4 },
       ],
@@ -453,6 +506,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       reactions: [
         { emoji: "⚡", count: 9 },
         { emoji: "😮", count: 7 },
+        makeCustomReaction("partyblob", 6),
       ],
       mediaType: "video",
       mediaItems: [
@@ -573,6 +627,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       reactions: [
         { emoji: "🏔️", count: 16 },
         { emoji: "🔥", count: 12 },
+        makeCustomReaction("shipit", 9),
         { emoji: "😍", count: 7 },
       ],
       mediaType: "video",
@@ -589,6 +644,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       timestamp: `${year}-05-11T19:25:00.000Z`,
       reactions: [
         { emoji: "🌻", count: 14 },
+        makeCustomReaction("partyblob", 10),
         { emoji: "✨", count: 8 },
         { emoji: "❤️", count: 4 },
       ],
@@ -606,6 +662,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
       reactions: [
         { emoji: "🚗", count: 11 },
         { emoji: "🌊", count: 6 },
+        makeCustomReaction("partyblob", 5),
         { emoji: "🙌", count: 4 },
       ],
       mediaType: "video",

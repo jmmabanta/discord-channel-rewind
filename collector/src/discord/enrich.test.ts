@@ -285,4 +285,105 @@ describe("enrichAndDownloadWinningSnapshot", () => {
       "./data/rewinds/tok123/assets/emojis/777888999000111222.png",
     );
   });
+
+  it("downloads custom emojis and highlight message assets for emote-spotlight categories", async () => {
+    const snapshotDir = await mkdtemp(path.join(os.tmpdir(), "rewind-enrich-emotes-"));
+    tempDirs.push(snapshotDir);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        return new Response(new Uint8Array([137, 80, 78, 71]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        });
+      }),
+    );
+
+    const snapshot: RewindSnapshot = {
+      version: 1,
+      generatedAt: "2026-12-31T00:00:00.000Z",
+      channelName: "general",
+      year: 2026,
+      timezone: "UTC",
+      stats: {
+        totalMessages: 1,
+        uniqueSenders: 1,
+        totalReactions: 12,
+      },
+      categories: [
+        {
+          id: "top-emotes",
+          title: "Top 5 Emotes",
+          description: "Top emotes",
+          kind: "emote-spotlight",
+          items: [
+            {
+              rank: 1,
+              emoteKey: "custom:555666777888999000",
+              emoji: ":shipit:",
+              emojiId: "555666777888999000",
+              animated: false,
+              totalCount: 12,
+              messageCount: 1,
+              highlights: [
+                {
+                  id: "m1",
+                  channelId: "100",
+                  authorId: "u1",
+                  authorName: "Alice",
+                  authorAvatarUrl: "https://cdn.discordapp.com/avatars/u1/avatar.png",
+                  authorIsBot: false,
+                  content: "Shipped!",
+                  timestamp: "2026-06-01T00:00:00.000Z",
+                  reactionCount: 12,
+                  reactions: [
+                    {
+                      emoji: ":shipit:",
+                      count: 12,
+                      emojiId: "555666777888999000",
+                      animated: false,
+                    },
+                  ],
+                  mediaType: "text",
+                  mediaItems: [],
+                  jumpUrl: "https://discord.com/channels/1/100/m1",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    await enrichAndDownloadWinningSnapshot(snapshot, {
+      channelId: "100",
+      token: "tok123",
+      snapshotDir,
+      mediaMaxBytes: 5 * 1024 * 1024,
+      warnings: [],
+    });
+
+    const cat = snapshot.categories[0];
+    expect(cat?.kind).toBe("emote-spotlight");
+    if (cat?.kind === "emote-spotlight") {
+      const emote = cat.items[0]!;
+      expect(emote.localIconPath).toBe(
+        "./data/rewinds/tok123/assets/emojis/555666777888999000.png",
+      );
+      expect(emote.highlights[0]?.authorAvatarUrl).toBe(
+        "./data/rewinds/tok123/assets/avatars/u1.png",
+      );
+      expect(emote.highlights[0]?.reactions?.[0]?.localIconPath).toBe(
+        "./data/rewinds/tok123/assets/emojis/555666777888999000.png",
+      );
+    }
+
+    expect(snapshot.customEmojis?.["555666777888999000"]?.localPath).toBe(
+      "./data/rewinds/tok123/assets/emojis/555666777888999000.png",
+    );
+    expect(await readdir(path.join(snapshotDir, "assets", "emojis"))).toEqual([
+      "555666777888999000.png",
+    ]);
+  });
 });

@@ -33,8 +33,8 @@ function collectWinningMessages(snapshot: RewindSnapshot): RewindMessage[] {
         list.push(entry.message);
       }
     } else {
-      for (const sender of cat.items) {
-        for (const highlight of sender.highlights) {
+      for (const entry of cat.items) {
+        for (const highlight of entry.highlights) {
           list.push(highlight);
         }
       }
@@ -304,6 +304,18 @@ export async function enrichAndDownloadWinningSnapshot(
       for (const sender of cat.items) {
         userIds.add(sender.authorId);
       }
+    } else if (cat.kind === "emote-spotlight") {
+      for (const emote of cat.items) {
+        if (emote.emojiId && !customEmojisMap[emote.emojiId]) {
+          const animated = Boolean(emote.animated);
+          customEmojisMap[emote.emojiId] = {
+            id: emote.emojiId,
+            name: emote.emoji.replace(/^:|:$/g, "") || "emoji",
+            animated,
+            url: `https://cdn.discordapp.com/emojis/${emote.emojiId}.${animated ? "gif" : "webp"}?size=128`,
+          };
+        }
+      }
     }
   }
 
@@ -326,7 +338,7 @@ export async function enrichAndDownloadWinningSnapshot(
           id,
           name,
           animated,
-          url: `https://cdn.discordapp.com/emojis/${id}.${animated ? "gif" : "webp"}?size=96`,
+          url: `https://cdn.discordapp.com/emojis/${id}.${animated ? "gif" : "webp"}?size=128`,
         };
       }
     }
@@ -350,7 +362,7 @@ export async function enrichAndDownloadWinningSnapshot(
           id: reaction.emojiId,
           name: reaction.emoji.replace(/^:|:$/g, "") || "emoji",
           animated,
-          url: `https://cdn.discordapp.com/emojis/${reaction.emojiId}.${animated ? "gif" : "webp"}?size=96`,
+          url: `https://cdn.discordapp.com/emojis/${reaction.emojiId}.${animated ? "gif" : "webp"}?size=128`,
         };
       }
     }
@@ -542,6 +554,19 @@ export async function enrichAndDownloadWinningSnapshot(
         const asset = customEmojisMap[reaction.emojiId];
         if (asset?.localPath) {
           reaction.localIconPath = asset.localPath;
+        }
+      }
+    }
+  }
+
+  for (const cat of snapshot.categories) {
+    if (cat.kind === "emote-spotlight") {
+      for (const emote of cat.items) {
+        if (emote.emojiId) {
+          const asset = customEmojisMap[emote.emojiId];
+          if (asset?.localPath) {
+            emote.localIconPath = asset.localPath;
+          }
         }
       }
     }

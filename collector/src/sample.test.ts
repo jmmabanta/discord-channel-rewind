@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRewindSnapshot, classifyMediaItem } from "@rewind/core";
+import { buildRewindSnapshot, classifyMediaItem, getReactionEmoteKey } from "@rewind/core";
 import { createSampleMessages } from "./sample.js";
 
 describe("createSampleMessages", () => {
@@ -67,7 +67,7 @@ describe("createSampleMessages", () => {
     const topPictures = snapshot.categories.find((c) => c.id === "top-pictures");
     const topVideos = snapshot.categories.find((c) => c.id === "top-videos");
     const topSenders = snapshot.categories.find((c) => c.id === "top-prolific-senders");
-    const bottomSenders = snapshot.categories.find((c) => c.id === "bottom-senders");
+    const topEmotes = snapshot.categories.find((c) => c.id === "top-emotes");
 
     expect(topMessages?.kind).toBe("ranked-messages");
     if (topMessages?.kind === "ranked-messages") {
@@ -116,15 +116,9 @@ describe("createSampleMessages", () => {
     }
 
     expect(topSenders?.kind).toBe("sender-spotlight");
-    expect(bottomSenders?.kind).toBe("sender-spotlight");
+    expect(topEmotes?.kind).toBe("emote-spotlight");
 
-    if (topSenders?.kind === "sender-spotlight" && bottomSenders?.kind === "sender-spotlight") {
-      const topIds = new Set(topSenders.items.map((item) => item.authorId));
-      const bottomIds = bottomSenders.items.map((item) => item.authorId);
-      for (const id of bottomIds) {
-        expect(topIds.has(id)).toBe(false);
-      }
-
+    if (topSenders?.kind === "sender-spotlight") {
       const mixedHighlight = topSenders.items
         .flatMap((sender) => sender.highlights)
         .find((msg) => msg.id === "4001");
@@ -135,6 +129,34 @@ describe("createSampleMessages", () => {
       expect(mixedHighlight?.mediaItems.some((item) => classifyMediaItem(item) === "video")).toBe(
         true,
       );
+    }
+
+    if (topEmotes?.kind === "emote-spotlight") {
+      expect(topEmotes.items).toHaveLength(5);
+      expect(topEmotes.items.map((item) => item.rank)).toEqual([1, 2, 3, 4, 5]);
+      expect(topEmotes.items.some((item) => Boolean(item.emojiId && item.localIconPath))).toBe(
+        true,
+      );
+      expect(topEmotes.items.some((item) => !item.emojiId)).toBe(true);
+
+      for (let i = 0; i < topEmotes.items.length; i += 1) {
+        const emote = topEmotes.items[i]!;
+        if (i > 0) {
+          expect(emote.totalCount).toBeLessThanOrEqual(topEmotes.items[i - 1]!.totalCount);
+        }
+        expect(emote.highlights.length).toBeGreaterThanOrEqual(1);
+        expect(emote.highlights.length).toBeLessThanOrEqual(5);
+
+        let prevCount = Number.POSITIVE_INFINITY;
+        for (const msg of emote.highlights) {
+          const reaction = (msg.reactions ?? []).find(
+            (r) => getReactionEmoteKey(r) === emote.emoteKey,
+          );
+          expect(reaction).toBeDefined();
+          expect(reaction!.count).toBeLessThanOrEqual(prevCount);
+          prevCount = reaction!.count;
+        }
+      }
     }
   });
 });
