@@ -373,7 +373,8 @@ body,
   background: #07090e;
   user-select: none;
   -webkit-user-select: none;
-  touch-action: manipulation;
+  /* Let JS handle horizontal swipes while keeping vertical scroll and pinch-zoom native */
+  touch-action: pan-y pinch-zoom;
 }
 
 /* Top HUD */

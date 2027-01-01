@@ -11,6 +11,7 @@ import {
   type StorySlide,
 } from "../story/storyEngine";
 import { computeAdaptiveDeltaMs, preloadSlideAssets } from "../story/slidePreloader";
+import { classifyPointerGesture, exceedsTapSlop } from "../story/swipeGesture";
 import { CategoryEndScreen } from "./CategoryEndScreen";
 import { StorySlideView } from "./StorySlideView";
 import { VolumeControl } from "./VolumeControl";
@@ -332,10 +333,11 @@ export function StoryViewer({
     return () => window.cancelAnimationFrame(rafId);
   }, [allMediaUnavailable, currentSlide, effectivelyPaused, goNext, isVideoControlled]);
 
-  // Pointer hold-to-pause and left/right tap zones
+  // Pointer hold-to-pause, left/right tap zones, and horizontal swipe navigation
   const holdTimerRef = useRef<number | null>(null);
   const pointerDownRef = useRef(false);
   const didHoldRef = useRef(false);
+  const pointerStartRef = useRef({ x: 0, y: 0 });
 
   const clearHoldTimer = useCallback(() => {
     if (holdTimerRef.current !== null) {
@@ -352,11 +354,24 @@ export function StoryViewer({
     }
     pointerDownRef.current = true;
     didHoldRef.current = false;
+    pointerStartRef.current = { x: event.clientX, y: event.clientY };
     clearHoldTimer();
     holdTimerRef.current = window.setTimeout(() => {
       didHoldRef.current = true;
       setIsHolding(true);
     }, HOLD_THRESHOLD_MS);
+  }
+
+  function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
+    if (!pointerDownRef.current || didHoldRef.current) {
+      return;
+    }
+    // A moving finger is a swipe/drag in progress, not a hold-to-pause.
+    const dx = event.clientX - pointerStartRef.current.x;
+    const dy = event.clientY - pointerStartRef.current.y;
+    if (exceedsTapSlop(dx, dy)) {
+      clearHoldTimer();
+    }
   }
 
   function handlePointerUp(event: React.PointerEvent<HTMLDivElement>) {
@@ -366,9 +381,26 @@ export function StoryViewer({
     pointerDownRef.current = false;
     clearHoldTimer();
 
-    if (didHoldRef.current) {
+    const gesture = classifyPointerGesture(
+      event.clientX - pointerStartRef.current.x,
+      event.clientY - pointerStartRef.current.y,
+    );
+
+    const wasHolding = didHoldRef.current;
+    if (wasHolding) {
       didHoldRef.current = false;
       setIsHolding(false);
+    }
+
+    if (gesture === "swipe-next") {
+      goNext();
+      return;
+    }
+    if (gesture === "swipe-prev") {
+      goPrev();
+      return;
+    }
+    if (gesture === "drag" || wasHolding) {
       return;
     }
 
@@ -450,6 +482,7 @@ export function StoryViewer({
       role="region"
       aria-label={`${meta.shortTitle} story slideshow`}
       onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
     >
