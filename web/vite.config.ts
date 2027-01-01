@@ -13,6 +13,7 @@ function serveLiveRewindAssets(): Plugin {
 
 export default defineConfig({
   base: "./",
+  envDir: "..",
   plugins: [react(), serveLiveRewindAssets()],
   server: {
     host: true,

@@ -51,6 +51,46 @@ body,
   border-radius: 6px;
 }
 
+.unlisted-landing-actions {
+  margin-top: 0.25rem;
+}
+
+.discord-invite-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: fit-content;
+  background: #5865f2;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 0.75rem 1.4rem;
+  font-size: 0.98rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.discord-invite-btn:hover {
+  background: #4752c4;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(88, 101, 242, 0.35);
+}
+
+.discord-invite-btn:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 2px;
+}
+
+.discord-invite-icon {
+  width: 1.2rem;
+  height: 1.2rem;
+  flex-shrink: 0;
+}
+
 /* ---------- Category Picker Landing Screen ---------- */
 
 .picker-shell {
