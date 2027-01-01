@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { REST } from "@discordjs/rest";
 import {
@@ -64,13 +64,69 @@ function inferExtension(url: string, contentType?: string, fallback = "bin"): st
   return fallback;
 }
 
+const ASSET_SUBDIRS = ["avatars", "emojis", "thumbs", "media"] as const;
+
+function isRejectedNonMediaContentType(contentType?: string): boolean {
+  const ct = contentType?.toLowerCase().split(";")[0]?.trim() ?? "";
+  if (!ct) return false;
+  return (
+    ct.startsWith("text/") ||
+    ct === "application/json" ||
+    ct === "application/xhtml+xml" ||
+    ct === "application/xml"
+  );
+}
+
+async function writeFileAtomic(
+  destDir: string,
+  filename: string,
+  data: Uint8Array,
+): Promise<string> {
+  await mkdir(destDir, { recursive: true });
+  const finalPath = path.join(destDir, filename);
+  const tmpPath = path.join(
+    destDir,
+    `${filename}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  );
+  try {
+    await writeFile(tmpPath, data);
+    await rename(tmpPath, finalPath);
+    return finalPath;
+  } catch (err) {
+    await rm(tmpPath, { force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+export async function pruneStaleAssets(
+  assetsRootDir: string,
+  keptFiles: ReadonlySet<string>,
+): Promise<void> {
+  for (const subdir of ASSET_SUBDIRS) {
+    const dirPath = path.join(assetsRootDir, subdir);
+    let entries;
+    try {
+      entries = await readdir(dirPath, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (!entry.isFile()) continue;
+      const fullPath = path.resolve(dirPath, entry.name);
+      if (!keptFiles.has(fullPath)) {
+        await rm(fullPath, { force: true });
+      }
+    }
+  }
+}
+
 async function downloadAsset(
   url: string,
   destDir: string,
   baseName: string,
   maxBytes: number,
   fallbackExt: string,
-): Promise<{ filename: string } | null> {
+): Promise<{ filename: string; filePath: string } | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
   try {
@@ -88,6 +144,10 @@ async function downloadAsset(
     }
 
     const contentType = res.headers.get("content-type") ?? undefined;
+    if (isRejectedNonMediaContentType(contentType)) {
+      return null;
+    }
+
     const ext = inferExtension(url, contentType, fallbackExt);
     const filename = `${baseName}.${ext}`;
 
@@ -97,9 +157,8 @@ async function downloadAsset(
     if (!reader) {
       const buf = new Uint8Array(await res.arrayBuffer());
       if (buf.byteLength > maxBytes) return null;
-      await mkdir(destDir, { recursive: true });
-      await writeFile(path.join(destDir, filename), buf);
-      return { filename };
+      const filePath = await writeFileAtomic(destDir, filename, buf);
+      return { filename, filePath };
     }
 
     while (true) {
@@ -116,9 +175,8 @@ async function downloadAsset(
     }
 
     const combined = Buffer.concat(chunks);
-    await mkdir(destDir, { recursive: true });
-    await writeFile(path.join(destDir, filename), combined);
-    return { filename };
+    const filePath = await writeFileAtomic(destDir, filename, combined);
+    return { filename, filePath };
   } catch {
     return null;
   } finally {
@@ -149,8 +207,7 @@ export async function enrichAndDownloadWinningSnapshot(
   const publicAssetsBase = `./data/rewinds/${token}/assets`;
   const assetsRootDir = path.join(snapshotDir, "assets");
 
-  // Clean stale assets before writing fresh snapshot assets
-  await rm(assetsRootDir, { recursive: true, force: true });
+  // Ensure assets root exists without deleting it (prevents watcher/serving races during live refresh)
   await mkdir(assetsRootDir, { recursive: true });
 
   // Step A: Refresh expiring Discord CDN video URLs for winning messages (do NOT download videos)
@@ -354,6 +411,7 @@ export async function enrichAndDownloadWinningSnapshot(
   const downloadedMedia = new Map<string, string>();
   const downloadedThumbs = new Map<string, string>();
   const downloadedAvatars = new Map<string, string>();
+  const keptFiles = new Set<string>();
 
   // 1. Avatars
   for (const [uid, avatarUrl] of preferredAvatars.entries()) {
@@ -365,6 +423,7 @@ export async function enrichAndDownloadWinningSnapshot(
       "png",
     );
     if (result) {
+      keptFiles.add(path.resolve(result.filePath));
       downloadedAvatars.set(uid, `${publicAssetsBase}/avatars/${result.filename}`);
     }
   }
@@ -396,6 +455,7 @@ export async function enrichAndDownloadWinningSnapshot(
       emojiAsset.animated ? "gif" : "webp",
     );
     if (result) {
+      keptFiles.add(path.resolve(result.filePath));
       emojiAsset.localPath = `${publicAssetsBase}/emojis/${result.filename}`;
     }
   }
@@ -428,6 +488,7 @@ export async function enrichAndDownloadWinningSnapshot(
               "jpg",
             );
             if (result) {
+              keptFiles.add(path.resolve(result.filePath));
               localThumb = `${publicAssetsBase}/thumbs/${result.filename}`;
               downloadedThumbs.set(item.thumbnailUrl, localThumb);
             }
@@ -451,6 +512,7 @@ export async function enrichAndDownloadWinningSnapshot(
             fallbackExt,
           );
           if (result) {
+            keptFiles.add(path.resolve(result.filePath));
             localPath = `${publicAssetsBase}/media/${result.filename}`;
             downloadedMedia.set(item.url, localPath);
           }
@@ -461,6 +523,8 @@ export async function enrichAndDownloadWinningSnapshot(
       }
     }
   }
+
+  await pruneStaleAssets(assetsRootDir, keptFiles);
 
   snapshot.resolvedMentions = resolvedMentions;
   snapshot.customEmojis = customEmojisMap;
