@@ -130,64 +130,40 @@
   vertical-align: baseline;
 }
 
-/* Compact Spotlight Cards (Top Senders & Top Emotes) */
+/* Integrated Context Strips (Top Senders & Top Emotes) */
 
-.ctx-floating-compact-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  align-self: flex-start;
-  min-width: 0;
-}
-
-.ctx-floating-compact-stack > .message-card {
-  width: 100%;
-}
-
-.ctx-floating-compact-bubble {
+.ctx-inline-strip {
   flex: 0 0 auto;
-  width: fit-content;
-  max-width: calc(100% - 0.85rem);
+  width: 100%;
   min-width: 0;
-  margin-left: 0.45rem;
-  padding: 0.42rem 0.68rem;
-  border-radius: 11px;
-  background: rgba(12, 15, 24, 0.52);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
+  padding: 0.52rem 0.9rem;
+  background: rgba(9, 11, 18, 0.44);
   color: rgba(209, 213, 219, 0.72);
   overflow: hidden;
-  opacity: 0.76;
 }
 
-.ctx-floating-compact-connector {
-  display: block;
-  flex: 0 0 8px;
-  width: 1.5px;
-  height: 8px;
-  margin-left: 1.45rem;
-  pointer-events: none;
+.message-card-hero .ctx-inline-strip {
+  padding: 0.56rem 1.08rem;
 }
 
-.ctx-floating-compact-connector-before {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.28) 100%);
+.ctx-inline-strip-before {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
-.ctx-floating-compact-connector-after {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.14) 100%);
+.ctx-inline-strip-after {
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 
-.ctx-floating-compact-meta {
+.ctx-inline-meta {
   display: flex;
   align-items: center;
-  gap: 0.32rem;
+  gap: 0.34rem;
   min-width: 0;
   font-size: 0.72rem;
   line-height: 1.25;
 }
 
-.ctx-floating-compact-author {
+.ctx-inline-author {
   font-weight: 600;
   color: rgba(229, 231, 235, 0.85);
   white-space: nowrap;
@@ -196,15 +172,15 @@
   min-width: 0;
 }
 
-.ctx-floating-compact-delta {
-  color: rgba(156, 163, 175, 0.78);
+.ctx-inline-delta {
+  color: rgba(156, 163, 175, 0.76);
   font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-.ctx-floating-compact-body {
+.ctx-inline-body {
   margin-top: 0.2rem;
   font-size: 0.78rem;
   line-height: 1.38;
@@ -219,7 +195,7 @@
   min-width: 0;
 }
 
-.ctx-floating-compact-text {
+.ctx-inline-text {
   word-break: break-word;
   overflow-wrap: anywhere;
 }
@@ -276,14 +252,5 @@
   .ctx-floating-stack-has-context .story-quote-card {
     padding: 1.15rem 1.2rem;
     gap: 0.9rem;
-  }
-
-  .ctx-floating-compact-bubble {
-    max-width: calc(100% - 0.5rem);
-    margin-left: 0.25rem;
-  }
-
-  .ctx-floating-compact-connector {
-    margin-left: 1.15rem;
   }
 }

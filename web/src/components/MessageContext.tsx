@@ -23,6 +23,7 @@ export interface CompactCardContextProps {
   before?: RewindContextMessage;
   after?: RewindContextMessage;
   compact: boolean;
+  featured?: boolean;
   children: ReactNode;
 }
 

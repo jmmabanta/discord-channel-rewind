@@ -15,7 +15,7 @@ import { ReplyPreview } from "./ReplyPreview";
 import { useSnapshotAssets } from "./SnapshotAssetsContext";
 import { SyncedExternalVideoPlayer } from "./SyncedExternalVideoPlayer";
 import { TwitterEmbedPlayer } from "./TwitterEmbedPlayer";
-import { FloatingCompactCard } from "./context/FloatingCompactCard";
+import { InlineCompactCard } from "./context/InlineCompactCard";
 
 const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -173,6 +173,7 @@ export function UnavailableMediaWarning({
 export function ExternalVideoCard({
   item,
   compact = false,
+  featured = false,
   autoPlay = false,
   isActive = true,
   isPaused = false,
@@ -188,6 +189,7 @@ export function ExternalVideoCard({
 }: {
   item: MediaItem;
   compact?: boolean;
+  featured?: boolean;
   autoPlay?: boolean;
   isActive?: boolean;
   isPaused?: boolean;
@@ -255,7 +257,7 @@ export function ExternalVideoCard({
   if (embed && isPlaying) {
     return (
       <div
-        className={`external-video-card external-video-card-playing${compact ? " external-video-card-compact" : ""}`}
+        className={`external-video-card external-video-card-playing${compact ? " external-video-card-compact" : ""}${featured ? " external-video-card-hero" : ""}`}
         data-aspect={embed.aspect}
         data-story-interactive="true"
       >
@@ -328,7 +330,7 @@ export function ExternalVideoCard({
 
   return (
     <div
-      className={`external-video-card${embed ? " external-video-card-playable" : ""}${compact ? " external-video-card-compact" : ""}`}
+      className={`external-video-card${embed ? " external-video-card-playable" : ""}${compact ? " external-video-card-compact" : ""}${featured ? " external-video-card-hero" : ""}`}
       data-aspect={embed?.aspect}
       data-story-interactive="true"
       onClick={embed ? startPlayback : undefined}
@@ -406,12 +408,14 @@ export function MessageCard({
   message,
   rank,
   compact = false,
+  featured = false,
   highlightEmoteKey,
   onExternalVideoPlay,
 }: {
   message: RewindMessage;
   rank?: number;
   compact?: boolean;
+  featured?: boolean;
   highlightEmoteKey?: string;
   onExternalVideoPlay?: () => void;
 }) {
@@ -439,11 +443,12 @@ export function MessageCard({
   const { before: beforeContext, after: afterContext } = resolveVisibleMessageContext(message);
 
   return (
-    <FloatingCompactCard
+    <InlineCompactCard
       message={message}
       before={beforeContext}
       after={afterContext}
       compact={compact}
+      featured={featured}
     >
       <ReplyPreview replyTo={message.replyTo} variant="compact" />
       <header className="message-header">
@@ -452,7 +457,7 @@ export function MessageCard({
           <AuthorAvatar
             name={message.authorName}
             avatarUrl={message.authorAvatarUrl}
-            size={compact ? "sm" : "md"}
+            size={featured || !compact ? "md" : "sm"}
           />
           <div className="message-author-meta">
             <span className="message-author-name">{message.authorName}</span>
@@ -490,6 +495,7 @@ export function MessageCard({
                   key={`${message.id}-extvid-${idx}`}
                   item={item}
                   compact={compact}
+                  featured={featured}
                   onPlay={onExternalVideoPlay}
                   onEmbedError={() => markFailed(idx)}
                 />
@@ -581,6 +587,6 @@ export function MessageCard({
           <span className="reaction-empty">No reactions</span>
         )}
       </footer>
-    </FloatingCompactCard>
+    </InlineCompactCard>
   );
 }
