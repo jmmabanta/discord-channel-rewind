@@ -1,6 +1,6 @@
 # Multi-stage slim image shared by Cloud Run Service (bot/dist/http.js)
 # and Cloud Run Job (bot/dist/job.js), kept well under Artifact Registry's 0.5 GB Always Free limit.
-FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS builder
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS builder
 
 ENV CI=true
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
@@ -24,7 +24,7 @@ RUN pnpm --filter @rewind/core build \
   && pnpm --filter @rewind/bot build \
   && pnpm prune --prod
 
-FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS runtime
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS runtime
 
 ENV NODE_ENV=production
 ENV PORT=8080
