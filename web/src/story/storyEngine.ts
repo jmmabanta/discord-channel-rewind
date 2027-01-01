@@ -75,6 +75,10 @@ export function computePictureDurationMs(caption: string): number {
 }
 
 export function getPlayableVideoSrc(item: MediaItem): string | undefined {
+  if (item.kind === "external-video" || item.kind === "gifv") {
+    return undefined;
+  }
+
   const localPath = item.localPath?.trim();
   if (localPath) {
     return localPath;
@@ -268,10 +272,19 @@ function findPreviewImageUrl(category: CategoryResult): string | undefined {
   }
   for (const entry of category.items) {
     const firstImage = entry.message.mediaItems.find((item) => {
+      if (item.kind === "gifv") {
+        return Boolean(item.thumbnailLocalPath || item.thumbnailUrl);
+      }
+      if (item.kind === "external-video") {
+        return Boolean(item.thumbnailLocalPath || item.thumbnailUrl);
+      }
       const kind = classifyMediaItem(item);
       return kind === "picture" || (kind === "other" && entry.message.mediaType === "picture");
     });
     if (firstImage) {
+      if (firstImage.kind === "gifv" || firstImage.kind === "external-video") {
+        return firstImage.thumbnailLocalPath ?? firstImage.thumbnailUrl;
+      }
       return firstImage.localPath ?? firstImage.url;
     }
   }

@@ -8,11 +8,15 @@ import {
 } from "../story/storyEngine";
 import {
   AuthorAvatar,
+  ExternalVideoCard,
   formatTimestamp,
   getRankClass,
   isImageItem,
+  isLoopingGifvVideo,
   MessageCard,
+  ReactionPill,
 } from "./MessageCard";
+import { DiscordText } from "./DiscordText";
 
 interface StorySlideViewProps {
   slide: StorySlide;
@@ -34,10 +38,11 @@ function StoryReactions({ message }: { message: RewindMessage }) {
     return (
       <div className="story-reactions" aria-label="Reactions">
         {reactions.map((reaction) => (
-          <span key={reaction.emoji} className="story-reaction-pill">
-            <span className="reaction-emoji">{reaction.emoji}</span>
-            <span className="reaction-count">{reaction.count}</span>
-          </span>
+          <ReactionPill
+            key={`${reaction.emojiId ?? reaction.emoji}`}
+            reaction={reaction}
+            className="story-reaction-pill"
+          />
         ))}
       </div>
     );
@@ -181,6 +186,18 @@ function findPrimaryPictureUrl(
   mediaType: RewindMessage["mediaType"],
 ): string | undefined {
   for (const item of items) {
+    if (item.kind === "external-video") {
+      if (item.thumbnailLocalPath ?? item.thumbnailUrl) {
+        return item.thumbnailLocalPath ?? item.thumbnailUrl;
+      }
+      continue;
+    }
+    if (item.kind === "gifv") {
+      if (item.thumbnailLocalPath ?? item.thumbnailUrl) {
+        return item.thumbnailLocalPath ?? item.thumbnailUrl;
+      }
+      continue;
+    }
     if (isImageItem(item, mediaType)) {
       return item.localPath ?? item.url;
     }
@@ -298,7 +315,7 @@ export function StorySlideView({
           </header>
 
           <div className="story-quote-body" data-story-interactive="true">
-            <p className={getTextSizeClass(message.content)}>{message.content}</p>
+            <DiscordText content={message.content} className={getTextSizeClass(message.content)} />
           </div>
 
           <footer className="story-quote-footer">
@@ -381,8 +398,23 @@ export function StorySlideView({
         data-media-type={message.mediaType}
       >
         {message.mediaItems.map((mediaItem, idx) => {
+          if (mediaItem.kind === "external-video") {
+            return (
+              <div key={`${message.id}-extvid-${idx}`} className="story-media-cell">
+                <ExternalVideoCard item={mediaItem} />
+              </div>
+            );
+          }
+
           const src = mediaItem.localPath ?? mediaItem.url;
           if (isImageItem(mediaItem, message.mediaType)) {
+            if (isLoopingGifvVideo(mediaItem, src)) {
+              return (
+                <div key={`${message.id}-gifv-${idx}`} className="story-media-cell">
+                  <video className="story-media-image" src={src} autoPlay loop muted playsInline />
+                </div>
+              );
+            }
             return (
               <div key={`${message.id}-media-${idx}`} className="story-media-cell">
                 <img
@@ -455,8 +487,18 @@ export function StorySlideView({
                   {mediaItem.filename ?? "video-clip.mp4"}
                 </p>
                 <p className="story-video-placeholder-sub">
-                  Video clip (downloaded locally when running the live collector)
+                  Video link expired or unavailable — re-run /generate-rewind to refresh, or open in
+                  Discord.
                 </p>
+                <a
+                  className="external-video-link"
+                  href={message.jumpUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  data-story-interactive="true"
+                >
+                  Open in Discord ↗
+                </a>
               </div>
             );
           }
@@ -495,7 +537,7 @@ export function StorySlideView({
           </div>
 
           {message.content.trim().length > 0 && (
-            <p className="story-overlay-caption">{message.content}</p>
+            <DiscordText content={message.content} className="story-overlay-caption" />
           )}
 
           <StoryReactions message={message} />

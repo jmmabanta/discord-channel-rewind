@@ -310,4 +310,20 @@ describe("storyEngine", () => {
 
     expect(isVideoCategory(undefined)).toBe(false);
   });
+
+  it("treats external-video and gifv items as non-playable video srcs", () => {
+    expect(
+      getPlayableVideoSrc({
+        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        kind: "external-video",
+      }),
+    ).toBeUndefined();
+    expect(
+      getPlayableVideoSrc({
+        url: "https://media.tenor.com/abc/party.mp4",
+        kind: "gifv",
+        contentType: "video/mp4",
+      }),
+    ).toBeUndefined();
+  });
 });

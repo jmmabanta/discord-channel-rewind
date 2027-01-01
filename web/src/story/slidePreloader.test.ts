@@ -194,6 +194,38 @@ describe("slidePreloader", () => {
         videos: ["./media/clip.mp4"],
       });
     });
+
+    it("preloads external-video thumbnails as images and not as video streams", () => {
+      const category: CategoryResult = {
+        id: "top-videos",
+        title: "Top Videos",
+        description: "Videos",
+        kind: "ranked-messages",
+        items: [
+          {
+            rank: 1,
+            message: makeMessage({
+              id: "ext-1",
+              mediaType: "video",
+              mediaItems: [
+                {
+                  url: "https://www.youtube.com/watch?v=abc",
+                  kind: "external-video",
+                  thumbnailLocalPath: "./data/rewinds/tok/assets/thumbs/yt.jpg",
+                },
+              ],
+            }),
+          },
+        ],
+      };
+
+      const slides = buildCategorySlides(category);
+      const slide = slides[1] as StorySlide;
+      expect(collectSlideAssetUrls(slide)).toEqual({
+        images: ["./data/rewinds/tok/assets/thumbs/yt.jpg"],
+        videos: [],
+      });
+    });
   });
 
   describe("computeAdaptiveDeltaMs", () => {

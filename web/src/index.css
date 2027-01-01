@@ -1519,3 +1519,163 @@ body,
     transition: none;
   }
 }
+
+/* === Unlisted Landing, Discord Formatting, Custom Emojis & External Video Cards === */
+
+.unlisted-landing-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+  text-align: center;
+}
+
+.discord-mention {
+  display: inline-block;
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  background: rgba(88, 101, 242, 0.28);
+  color: #c9d2ff;
+  font-weight: 600;
+}
+
+.discord-inline-emoji {
+  display: inline-block;
+  width: 1.35em;
+  height: 1.35em;
+  vertical-align: -0.25em;
+  object-fit: contain;
+}
+
+.reaction-emoji-img {
+  width: 1.15em;
+  height: 1.15em;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+.discord-timestamp {
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 0.92em;
+}
+
+.discord-inline-code {
+  padding: 0.08rem 0.35rem;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.35);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+.discord-code-block {
+  margin: 0.5rem 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow-x: auto;
+  text-align: left;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.84em;
+  line-height: 1.45;
+}
+
+.discord-spoiler {
+  display: inline;
+  padding: 0 0.3rem;
+  border: none;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.discord-spoiler[data-revealed="false"] .discord-spoiler-inner {
+  opacity: 0;
+}
+
+.discord-spoiler[data-revealed="true"] {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.discord-link {
+  color: #7eb6ff;
+  text-decoration: underline;
+  word-break: break-word;
+}
+
+.external-video-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 680px;
+  min-height: 260px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(20, 22, 34, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.external-video-card-compact {
+  min-height: 160px;
+}
+
+.external-video-thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+}
+
+.external-video-overlay {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 1.25rem;
+  background: linear-gradient(180deg, rgba(10, 12, 20, 0.1) 0%, rgba(10, 12, 20, 0.88) 70%);
+}
+
+.external-video-provider {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(88, 101, 242, 0.85);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.external-video-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.external-video-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.external-video-link:hover {
+  background: rgba(255, 255, 255, 0.26);
+}

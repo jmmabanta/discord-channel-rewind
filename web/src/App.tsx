@@ -1,26 +1,61 @@
 import { useCallback, useEffect, useState } from "react";
 import type { RewindSnapshot } from "@rewind/core";
 import { CategoryPicker } from "./components/CategoryPicker";
+import { SnapshotAssetsProvider } from "./components/SnapshotAssetsContext";
 import { StoryViewer } from "./components/StoryViewer";
 import { formatStoryHash, parseStoryHash, type StoryRoute } from "./story/storyEngine";
 
+const REWIND_TOKEN_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+export type ParsedRewindToken =
+  { status: "missing" } | { status: "invalid"; raw: string } | { status: "valid"; token: string };
+
+export function parseRewindToken(search: string): ParsedRewindToken {
+  const params = new URLSearchParams(search);
+  const raw = params.get("r")?.trim() ?? "";
+  if (!raw) {
+    return { status: "missing" };
+  }
+  if (!REWIND_TOKEN_RE.test(raw)) {
+    return { status: "invalid", raw };
+  }
+  return { status: "valid", token: raw };
+}
+
 type LoadState =
-  | { status: "loading" }
+  | { status: "unlisted-landing" }
+  | { status: "loading"; token: string }
   | { status: "ready"; snapshot: RewindSnapshot }
-  | { status: "error"; error: string };
+  | { status: "error"; error: string; token?: string };
 
 export function App() {
-  const [state, setState] = useState<LoadState>({ status: "loading" });
+  const [state, setState] = useState<LoadState>(() => {
+    const parsed = parseRewindToken(window.location.search);
+    if (parsed.status === "missing") {
+      return { status: "unlisted-landing" };
+    }
+    if (parsed.status === "invalid") {
+      return {
+        status: "error",
+        error: "That Rewind link token is invalid. Double-check the URL from Discord.",
+      };
+    }
+    return { status: "loading", token: parsed.token };
+  });
   const [route, setRoute] = useState<StoryRoute>({ view: "picker" });
 
+  const loadingToken = state.status === "loading" ? state.token : null;
+
   useEffect(() => {
+    if (!loadingToken) return;
     let cancelled = false;
+    const targetUrl = `./data/rewinds/${loadingToken}/rewind.json`;
 
     async function loadSnapshot() {
       try {
-        const res = await fetch("./data/rewind.json");
+        const res = await fetch(targetUrl);
         if (!res.ok) {
-          throw new Error(`HTTP ${res.status} while loading ./data/rewind.json`);
+          throw new Error(`HTTP ${res.status} while loading Rewind snapshot`);
         }
         const data = (await res.json()) as RewindSnapshot;
         if (!cancelled) {
@@ -31,6 +66,7 @@ export function App() {
         if (!cancelled) {
           setState({
             status: "error",
+            token: loadingToken ?? undefined,
             error: err instanceof Error ? err.message : "Failed to load rewind snapshot.",
           });
         }
@@ -41,7 +77,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadingToken]);
 
   const categories = state.status === "ready" ? state.snapshot.categories : [];
 
@@ -83,6 +119,26 @@ export function App() {
     navigate({ view: "picker" });
   }, [navigate]);
 
+  if (state.status === "unlisted-landing") {
+    return (
+      <main className="app-shell">
+        <section className="status-card unlisted-landing-card">
+          <span className="channel-badge">Unlisted Channel Rewind</span>
+          <h1>Discord Channel Rewind</h1>
+          <p>
+            Every channel Rewind lives at its own direct unlisted link. Run{" "}
+            <code>/generate-rewind</code> inside any Discord text channel where the bot is active to
+            get that channel&apos;s link.
+          </p>
+          <p className="status-hint">
+            Testing locally? Run <code>./start.sh live</code> to launch the bot + web server, or{" "}
+            <code>./start.sh sample</code> and open <code>?r=sample</code>.
+          </p>
+        </section>
+      </main>
+    );
+  }
+
   if (state.status === "loading") {
     return (
       <main className="app-shell">
@@ -98,11 +154,11 @@ export function App() {
     return (
       <main className="app-shell">
         <section className="status-card status-error">
-          <h1>Could not load Rewind snapshot</h1>
+          <h1>Rewind Not Found</h1>
           <p>{state.error}</p>
           <p className="status-hint">
-            Generate sample data with <code>./start.sh sample</code> or{" "}
-            <code>pnpm --filter @rewind/collector start -- --sample</code>.
+            Double-check your unlisted link or run <code>/generate-rewind</code> in Discord to
+            generate a fresh snapshot.
           </p>
         </section>
       </main>
@@ -111,24 +167,24 @@ export function App() {
 
   const { snapshot } = state;
 
-  if (route.view === "story") {
-    return (
-      <StoryViewer
-        year={snapshot.year}
-        categories={snapshot.categories}
-        mode={route.mode}
-        initialCategoryId={route.mode === "single" ? route.categoryId : undefined}
-        onSelectCategory={handleSelectCategory}
-        onClose={handleCloseStory}
-      />
-    );
-  }
-
   return (
-    <CategoryPicker
-      snapshot={snapshot}
-      onSelectCategory={handleSelectCategory}
-      onPlayAll={handlePlayAll}
-    />
+    <SnapshotAssetsProvider snapshot={snapshot}>
+      {route.view === "story" ? (
+        <StoryViewer
+          year={snapshot.year}
+          categories={snapshot.categories}
+          mode={route.mode}
+          initialCategoryId={route.mode === "single" ? route.categoryId : undefined}
+          onSelectCategory={handleSelectCategory}
+          onClose={handleCloseStory}
+        />
+      ) : (
+        <CategoryPicker
+          snapshot={snapshot}
+          onSelectCategory={handleSelectCategory}
+          onPlayAll={handlePlayAll}
+        />
+      )}
+    </SnapshotAssetsProvider>
   );
 }

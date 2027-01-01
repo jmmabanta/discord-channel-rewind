@@ -26,7 +26,36 @@ function addMessageAssets(message: RewindMessage, images: Set<string>, videos: S
     images.add(avatar);
   }
 
+  for (const reaction of message.reactions ?? []) {
+    const icon = reaction.localIconPath?.trim();
+    if (icon) {
+      images.add(icon);
+    }
+  }
+
   for (const item of message.mediaItems) {
+    if (item.kind === "external-video") {
+      const thumb = item.thumbnailLocalPath?.trim() || item.thumbnailUrl?.trim();
+      if (thumb) {
+        images.add(thumb);
+      }
+      continue;
+    }
+
+    if (item.kind === "gifv") {
+      const src = item.localPath?.trim() || item.url.trim();
+      if (src && (item.contentType?.startsWith("video/") || /\.(mp4|webm)(?:$|\?)/i.test(src))) {
+        videos.add(src);
+      } else if (src) {
+        images.add(src);
+      }
+      const thumb = item.thumbnailLocalPath?.trim() || item.thumbnailUrl?.trim();
+      if (thumb) {
+        images.add(thumb);
+      }
+      continue;
+    }
+
     const kind = classifyMediaItem(item);
     if (kind === "picture" || (kind === "other" && message.mediaType === "picture")) {
       const src = item.localPath?.trim() || item.url.trim();
