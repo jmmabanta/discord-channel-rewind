@@ -342,9 +342,18 @@ export function StorySlideView({
   const playableVideoIndices: number[] = [];
   if (message.mediaType === "video") {
     message.mediaItems.forEach((m, idx) => {
+      if (failedVideoIndices.has(idx)) {
+        return;
+      }
+      if (m.kind === "external-video") {
+        if (resolveExternalVideoEmbed(m.externalUrl ?? m.url)?.supportsPlaybackSync) {
+          playableVideoIndices.push(idx);
+        }
+        return;
+      }
       const kind = classifyMediaItem(m);
       const isVid = kind === "video" || kind === "other";
-      if (isVid && getPlayableVideoSrc(m) && !failedVideoIndices.has(idx)) {
+      if (isVid && getPlayableVideoSrc(m)) {
         playableVideoIndices.push(idx);
       }
     });
@@ -411,9 +420,24 @@ export function StorySlideView({
       >
         {message.mediaItems.map((mediaItem, idx) => {
           if (mediaItem.kind === "external-video") {
+            const embed = resolveExternalVideoEmbed(mediaItem.externalUrl ?? mediaItem.url);
+            const isSynced = Boolean(embed?.supportsPlaybackSync) && !failedVideoIndices.has(idx);
+            const isActive = isSynced ? idx === activeItemIdx : true;
             return (
               <div key={`${message.id}-extvid-${idx}`} className="story-media-cell">
-                <ExternalVideoCard item={mediaItem} onPlay={onExternalVideoPlay} />
+                <ExternalVideoCard
+                  item={mediaItem}
+                  autoPlay
+                  isActive={isActive}
+                  isPaused={isPaused}
+                  isMuted={isMuted}
+                  volume={volume}
+                  onPlay={isSynced ? undefined : onExternalVideoPlay}
+                  onAutoplayMutedFallback={onAutoplayMutedFallback}
+                  onVideoProgress={isSynced ? handleSequenceProgress : undefined}
+                  onVideoEnded={isSynced ? handleSequenceEnded : undefined}
+                  onVideoError={isSynced ? () => handleItemVideoError(idx) : undefined}
+                />
               </div>
             );
           }

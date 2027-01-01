@@ -1,11 +1,31 @@
 export type ExternalVideoAspect = "16:9" | "9:16" | "4:5" | "tweet";
 
+export type ExternalVideoPlayerKind = "youtube" | "vimeo" | "twitch-vod" | "iframe";
+
 export interface ExternalVideoEmbed {
   provider: string;
   embedUrl: string;
   aspect: ExternalVideoAspect;
   fallbackThumbnailUrl?: string;
   autoPlaySupported: boolean;
+  playerKind: ExternalVideoPlayerKind;
+  supportsPlaybackSync: boolean;
+  videoId?: string;
+  startSeconds?: number;
+  timeParam?: string;
+  parentHostname?: string;
+}
+
+export interface ResolveExternalVideoOptions {
+  parentHostname?: string;
+  muted?: boolean;
+}
+
+export interface ParsedVimeoMessage {
+  event: string;
+  percent?: number;
+  seconds?: number;
+  duration?: number;
 }
 
 const YOUTUBE_ID_RE = /^[a-zA-Z0-9_-]{11}$/;
@@ -59,7 +79,7 @@ function getPathSegments(pathname: string): string[] {
     .filter(Boolean);
 }
 
-function resolveYouTube(parsed: URL, host: string): ExternalVideoEmbed | undefined {
+function resolveYouTube(parsed: URL, host: string, muted: boolean): ExternalVideoEmbed | undefined {
   const segments = getPathSegments(parsed.pathname);
   let videoId: string | undefined;
   let aspect: ExternalVideoAspect = "16:9";
@@ -90,19 +110,30 @@ function resolveYouTube(parsed: URL, host: string): ExternalVideoEmbed | undefin
     parsed.searchParams.get("t") ?? parsed.searchParams.get("start"),
   );
   const startSuffix = startSeconds ? `&start=${startSeconds}` : "";
+  const muteSuffix = muted ? "&mute=1" : "";
 
   return {
     provider: "YouTube",
-    embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0${startSuffix}`,
+    embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0${muteSuffix}${startSuffix}`,
     aspect,
     fallbackThumbnailUrl: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
     autoPlaySupported: true,
+    playerKind: "youtube",
+    supportsPlaybackSync: true,
+    videoId,
+    startSeconds,
   };
 }
 
-function resolveTwitch(parsed: URL, host: string, parent: string): ExternalVideoEmbed | undefined {
+function resolveTwitch(
+  parsed: URL,
+  host: string,
+  parent: string,
+  muted: boolean,
+): ExternalVideoEmbed | undefined {
   const segments = getPathSegments(parsed.pathname);
   const encodedParent = encodeURIComponent(parent);
+  const muteSuffix = muted ? "&muted=true" : "";
 
   if (host === "clips.twitch.tv") {
     let slug: string | undefined;
@@ -116,9 +147,11 @@ function resolveTwitch(parsed: URL, host: string, parent: string): ExternalVideo
     }
     return {
       provider: "Twitch",
-      embedUrl: `https://clips.twitch.tv/embed?clip=${encodeURIComponent(slug)}&parent=${encodedParent}&autoplay=true`,
+      embedUrl: `https://clips.twitch.tv/embed?clip=${encodeURIComponent(slug)}&parent=${encodedParent}&autoplay=true${muteSuffix}`,
       aspect: "16:9",
       autoPlaySupported: true,
+      playerKind: "iframe",
+      supportsPlaybackSync: false,
     };
   }
 
@@ -130,20 +163,27 @@ function resolveTwitch(parsed: URL, host: string, parent: string): ExternalVideo
       }
       return {
         provider: "Twitch",
-        embedUrl: `https://clips.twitch.tv/embed?clip=${encodeURIComponent(slug)}&parent=${encodedParent}&autoplay=true`,
+        embedUrl: `https://clips.twitch.tv/embed?clip=${encodeURIComponent(slug)}&parent=${encodedParent}&autoplay=true${muteSuffix}`,
         aspect: "16:9",
         autoPlaySupported: true,
+        playerKind: "iframe",
+        supportsPlaybackSync: false,
       };
     }
 
     if (segments[0] === "videos" && segments[1] && DIGITS_RE.test(segments[1])) {
-      const timeParam = parsed.searchParams.get("t")?.trim();
+      const timeParam = parsed.searchParams.get("t")?.trim() || undefined;
       const timeSuffix = timeParam ? `&time=${encodeURIComponent(timeParam)}` : "";
       return {
         provider: "Twitch",
-        embedUrl: `https://player.twitch.tv/?video=${segments[1]}&parent=${encodedParent}&autoplay=true${timeSuffix}`,
+        embedUrl: `https://player.twitch.tv/?video=${segments[1]}&parent=${encodedParent}&autoplay=true${muteSuffix}${timeSuffix}`,
         aspect: "16:9",
         autoPlaySupported: true,
+        playerKind: "twitch-vod",
+        supportsPlaybackSync: true,
+        videoId: segments[1],
+        timeParam,
+        parentHostname: parent,
       };
     }
 
@@ -152,9 +192,11 @@ function resolveTwitch(parsed: URL, host: string, parent: string): ExternalVideo
       if (TWITCH_CHANNEL_RE.test(channel) && !TWITCH_RESERVED_PATHS.has(channel.toLowerCase())) {
         return {
           provider: "Twitch",
-          embedUrl: `https://player.twitch.tv/?channel=${encodeURIComponent(channel)}&parent=${encodedParent}&autoplay=true`,
+          embedUrl: `https://player.twitch.tv/?channel=${encodeURIComponent(channel)}&parent=${encodedParent}&autoplay=true${muteSuffix}`,
           aspect: "16:9",
           autoPlaySupported: true,
+          playerKind: "iframe",
+          supportsPlaybackSync: false,
         };
       }
     }
@@ -200,6 +242,8 @@ function resolveTwitter(parsed: URL, host: string): ExternalVideoEmbed | undefin
     embedUrl: `https://platform.twitter.com/embed/Tweet.html?id=${tweetId}&theme=dark&dnt=true`,
     aspect: "tweet",
     autoPlaySupported: false,
+    playerKind: "iframe",
+    supportsPlaybackSync: false,
   };
 }
 
@@ -226,10 +270,12 @@ function resolveTikTok(parsed: URL, host: string): ExternalVideoEmbed | undefine
     embedUrl: `https://www.tiktok.com/embed/v2/${videoId}`,
     aspect: "9:16",
     autoPlaySupported: false,
+    playerKind: "iframe",
+    supportsPlaybackSync: false,
   };
 }
 
-function resolveVimeo(parsed: URL, host: string): ExternalVideoEmbed | undefined {
+function resolveVimeo(parsed: URL, host: string, muted: boolean): ExternalVideoEmbed | undefined {
   if (host !== "vimeo.com" && host !== "player.vimeo.com") {
     return undefined;
   }
@@ -256,15 +302,23 @@ function resolveVimeo(parsed: URL, host: string): ExternalVideoEmbed | undefined
   }
 
   const hashSuffix = privateHash ? `&h=${privateHash}` : "";
+  const muteSuffix = muted ? "&muted=1" : "";
   return {
     provider: "Vimeo",
-    embedUrl: `https://player.vimeo.com/video/${videoId}?autoplay=1${hashSuffix}`,
+    embedUrl: `https://player.vimeo.com/video/${videoId}?autoplay=1&api=1&playsinline=1${muteSuffix}${hashSuffix}`,
     aspect: "16:9",
     autoPlaySupported: true,
+    playerKind: "vimeo",
+    supportsPlaybackSync: true,
+    videoId,
   };
 }
 
-function resolveStreamable(parsed: URL, host: string): ExternalVideoEmbed | undefined {
+function resolveStreamable(
+  parsed: URL,
+  host: string,
+  muted: boolean,
+): ExternalVideoEmbed | undefined {
   if (host !== "streamable.com") {
     return undefined;
   }
@@ -282,11 +336,14 @@ function resolveStreamable(parsed: URL, host: string): ExternalVideoEmbed | unde
     return undefined;
   }
 
+  const muteSuffix = muted ? "&muted=1" : "";
   return {
     provider: "Streamable",
-    embedUrl: `https://streamable.com/e/${shortcode}?autoplay=1`,
+    embedUrl: `https://streamable.com/e/${shortcode}?autoplay=1${muteSuffix}`,
     aspect: "16:9",
     autoPlaySupported: true,
+    playerKind: "iframe",
+    supportsPlaybackSync: false,
   };
 }
 
@@ -313,6 +370,8 @@ function resolveInstagram(parsed: URL, host: string): ExternalVideoEmbed | undef
     embedUrl: `https://www.instagram.com/${kind}/${shortcode}/embed/`,
     aspect: "4:5",
     autoPlaySupported: false,
+    playerKind: "iframe",
+    supportsPlaybackSync: false,
   };
 }
 
@@ -342,15 +401,53 @@ function resolveReddit(parsed: URL, host: string): ExternalVideoEmbed | undefine
       embedUrl: `https://embed.reddit.com/r/${segments[1]}/comments/${segments[3]}/?embed=true&theme=dark`,
       aspect: "4:5",
       autoPlaySupported: false,
+      playerKind: "iframe",
+      supportsPlaybackSync: false,
     };
   }
 
   return undefined;
 }
 
+export function parseVimeoMessage(raw: unknown): ParsedVimeoMessage | null {
+  let payload: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      payload = JSON.parse(raw);
+    } catch {
+      return null;
+    }
+  }
+
+  if (!payload || typeof payload !== "object") {
+    return null;
+  }
+
+  const record = payload as Record<string, unknown>;
+  if (typeof record.event !== "string" || record.event.length === 0) {
+    return null;
+  }
+
+  const result: ParsedVimeoMessage = { event: record.event };
+  if (record.data && typeof record.data === "object") {
+    const data = record.data as Record<string, unknown>;
+    if (typeof data.percent === "number" && Number.isFinite(data.percent)) {
+      result.percent = data.percent;
+    }
+    if (typeof data.seconds === "number" && Number.isFinite(data.seconds)) {
+      result.seconds = data.seconds;
+    }
+    if (typeof data.duration === "number" && Number.isFinite(data.duration)) {
+      result.duration = data.duration;
+    }
+  }
+
+  return result;
+}
+
 export function resolveExternalVideoEmbed(
   rawUrl: string | undefined,
-  parentHostname?: string,
+  options?: string | ResolveExternalVideoOptions,
 ): ExternalVideoEmbed | undefined {
   if (!rawUrl) {
     return undefined;
@@ -367,20 +464,24 @@ export function resolveExternalVideoEmbed(
     return undefined;
   }
 
+  const normalizedOptions: ResolveExternalVideoOptions =
+    typeof options === "string" ? { parentHostname: options } : (options ?? {});
+  const muted = Boolean(normalizedOptions.muted);
+
   const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
   const parent =
-    parentHostname?.trim() ||
+    normalizedOptions.parentHostname?.trim() ||
     (typeof window !== "undefined" && window.location.hostname
       ? window.location.hostname
       : "localhost");
 
   return (
-    resolveYouTube(parsed, host) ??
-    resolveTwitch(parsed, host, parent) ??
+    resolveYouTube(parsed, host, muted) ??
+    resolveTwitch(parsed, host, parent, muted) ??
     resolveTwitter(parsed, host) ??
     resolveTikTok(parsed, host) ??
-    resolveVimeo(parsed, host) ??
-    resolveStreamable(parsed, host) ??
+    resolveVimeo(parsed, host, muted) ??
+    resolveStreamable(parsed, host, muted) ??
     resolveInstagram(parsed, host) ??
     resolveReddit(parsed, host)
   );

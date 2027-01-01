@@ -11,6 +11,7 @@ import {
   getPlayableVideoSrc,
   getPrevPlayableCategoryIndex,
   hasPlayableVideo,
+  hasSyncableExternalVideo,
   INTRO_SLIDE_DURATION_MS,
   isVideoCategory,
   parseStoryHash,
@@ -325,5 +326,50 @@ describe("storyEngine", () => {
         contentType: "video/mp4",
       }),
     ).toBeUndefined();
+  });
+
+  it("detects syncable external videos and marks their story slides as video-controlled", () => {
+    const youtubeMsg = makeMessage({
+      id: "yt1",
+      mediaType: "video",
+      mediaItems: [
+        {
+          url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+          kind: "external-video",
+        },
+      ],
+    });
+    const twitterMsg = makeMessage({
+      id: "tw1",
+      mediaType: "video",
+      mediaItems: [
+        {
+          url: "https://x.com/jack/status/20",
+          kind: "external-video",
+        },
+      ],
+    });
+
+    expect(hasSyncableExternalVideo(youtubeMsg)).toBe(true);
+    expect(hasSyncableExternalVideo(twitterMsg)).toBe(false);
+
+    const category: CategoryResult = {
+      id: "custom-external",
+      title: "External Clips",
+      description: "",
+      kind: "ranked-messages",
+      items: [
+        { rank: 1, message: youtubeMsg },
+        { rank: 2, message: twitterMsg },
+      ],
+    };
+
+    expect(isVideoCategory(category)).toBe(true);
+
+    const slides = buildCategorySlides(category);
+    const twitterSlide = slides[1];
+    const youtubeSlide = slides[2];
+    expect(twitterSlide?.kind === "ranked-message" && twitterSlide.hasPlayableVideo).toBe(false);
+    expect(youtubeSlide?.kind === "ranked-message" && youtubeSlide.hasPlayableVideo).toBe(true);
   });
 });

@@ -6,6 +6,7 @@ import {
   type RewindMessage,
   type SenderSpotlightItem,
 } from "@rewind/core";
+import { resolveExternalVideoEmbed } from "./externalVideoEmbed";
 
 export type StorySlide =
   | {
@@ -118,12 +119,26 @@ export function hasPlayableVideo(message: RewindMessage): boolean {
   });
 }
 
+export function hasSyncableExternalVideo(message: RewindMessage): boolean {
+  if (message.mediaType !== "video") {
+    return false;
+  }
+  return message.mediaItems.some(
+    (item) =>
+      item.kind === "external-video" &&
+      Boolean(resolveExternalVideoEmbed(item.externalUrl ?? item.url)?.supportsPlaybackSync),
+  );
+}
+
 export function isVideoCategory(category: CategoryResult | undefined): boolean {
   if (!category || category.kind !== "ranked-messages") {
     return false;
   }
   return (
-    category.id === "top-videos" || category.items.some((entry) => hasPlayableVideo(entry.message))
+    category.id === "top-videos" ||
+    category.items.some(
+      (entry) => hasPlayableVideo(entry.message) || hasSyncableExternalVideo(entry.message),
+    )
   );
 }
 
@@ -166,7 +181,8 @@ export function buildCategorySlides(category: CategoryResult): StorySlide[] {
     const itemSlides: StorySlide[] = reversed.map((item) => {
       const { message } = item;
       const isVideo = message.mediaType === "video";
-      const hasPlayable = isVideo && hasPlayableVideo(message);
+      const hasPlayable =
+        isVideo && (hasPlayableVideo(message) || hasSyncableExternalVideo(message));
       let durationMs: number;
       if (isVideo) {
         durationMs = VIDEO_FALLBACK_DURATION_MS;

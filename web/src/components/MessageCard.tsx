@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   classifyMediaItem,
   type MediaItem,
@@ -8,6 +8,7 @@ import {
 import { getPlayableVideoSrc } from "../story/storyEngine";
 import { resolveExternalVideoEmbed } from "../story/externalVideoEmbed";
 import { DiscordText } from "./DiscordText";
+import { SyncedExternalVideoPlayer } from "./SyncedExternalVideoPlayer";
 
 const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -86,18 +87,47 @@ export function ReactionPill({
 export function ExternalVideoCard({
   item,
   compact = false,
+  autoPlay = false,
+  isActive = true,
+  isPaused = false,
+  isMuted = false,
+  volume = 1,
   onPlay,
+  onAutoplayMutedFallback,
+  onVideoProgress,
+  onVideoEnded,
+  onVideoError,
 }: {
   item: MediaItem;
   compact?: boolean;
+  autoPlay?: boolean;
+  isActive?: boolean;
+  isPaused?: boolean;
+  isMuted?: boolean;
+  volume?: number;
   onPlay?: () => void;
+  onAutoplayMutedFallback?: () => void;
+  onVideoProgress?: (ratio: number) => void;
+  onVideoEnded?: () => void;
+  onVideoError?: () => void;
 }) {
   const href = item.externalUrl ?? item.url;
-  const embed = resolveExternalVideoEmbed(href);
+  const initialMutedRef = useRef(isMuted);
+  const embed = resolveExternalVideoEmbed(href, { muted: initialMutedRef.current });
   const thumb = item.thumbnailLocalPath ?? item.thumbnailUrl ?? embed?.fallbackThumbnailUrl;
   const provider = item.providerName ?? embed?.provider ?? "External Video";
-  const [isPlaying, setIsPlaying] = useState(() => Boolean(embed && !thumb && !compact));
+  const [isPlaying, setIsPlaying] = useState(() =>
+    Boolean(embed && (autoPlay || (!thumb && !compact))),
+  );
   const [thumbFailed, setThumbFailed] = useState(false);
+
+  const canSyncPlayback = Boolean(
+    embed?.supportsPlaybackSync &&
+    onAutoplayMutedFallback &&
+    onVideoProgress &&
+    onVideoEnded &&
+    onVideoError,
+  );
 
   const startPlayback = () => {
     if (!embed) return;
@@ -113,15 +143,34 @@ export function ExternalVideoCard({
         data-story-interactive="true"
       >
         <div className="external-video-frame-wrap">
-          <iframe
-            className="external-video-iframe"
-            src={embed.embedUrl}
-            title={item.title ?? `${provider} video preview`}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
-            allowFullScreen
-            referrerPolicy="strict-origin-when-cross-origin"
-            data-story-interactive="true"
-          />
+          {canSyncPlayback &&
+          onAutoplayMutedFallback &&
+          onVideoProgress &&
+          onVideoEnded &&
+          onVideoError ? (
+            <SyncedExternalVideoPlayer
+              embed={embed}
+              title={item.title ?? `${provider} video preview`}
+              isActive={isActive}
+              isPaused={isPaused}
+              isMuted={isMuted}
+              volume={volume}
+              onAutoplayMutedFallback={onAutoplayMutedFallback}
+              onVideoProgress={onVideoProgress}
+              onVideoEnded={onVideoEnded}
+              onVideoError={onVideoError}
+            />
+          ) : (
+            <iframe
+              className="external-video-iframe"
+              src={embed.embedUrl}
+              title={item.title ?? `${provider} video preview`}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              data-story-interactive="true"
+            />
+          )}
         </div>
         <div className="external-video-toolbar">
           <div className="external-video-toolbar-meta">
@@ -141,7 +190,12 @@ export function ExternalVideoCard({
             <button
               type="button"
               className="external-video-close-btn"
-              onClick={() => setIsPlaying(false)}
+              onClick={() => {
+                setIsPlaying(false);
+                if (canSyncPlayback) {
+                  onVideoError?.();
+                }
+              }}
               aria-label="Close video preview"
               title="Close preview"
               data-story-interactive="true"

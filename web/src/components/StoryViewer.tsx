@@ -194,16 +194,16 @@ export function StoryViewer({
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
   }, []);
 
-  // Pause slideshow when the user clicks inside an embedded video iframe
+  // Pause slideshow when the user clicks inside a non-synced embedded video iframe
   useEffect(() => {
     function handleWindowBlur() {
-      if (document.activeElement instanceof HTMLIFrameElement) {
+      if (!isVideoControlled && document.activeElement instanceof HTMLIFrameElement) {
         setIsPaused(true);
       }
     }
     window.addEventListener("blur", handleWindowBlur);
     return () => window.removeEventListener("blur", handleWindowBlur);
-  }, []);
+  }, [isVideoControlled]);
 
   // Keyboard navigation
   useEffect(() => {
