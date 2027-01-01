@@ -21,7 +21,6 @@ import {
   getRankClass,
   isImageItem,
   isLoopingGifvVideo,
-  MessageCard,
   ReactionPill,
   resolveCustomEmojiSrc,
   UnavailableMediaWarning,
@@ -30,6 +29,7 @@ import { DiscordText } from "./DiscordText";
 import { resolveVisibleMessageContext } from "./MessageContext";
 import { ReplyPreview } from "./ReplyPreview";
 import { useSnapshotAssets } from "./SnapshotAssetsContext";
+import { SpotlightBentoGrid } from "./SpotlightBentoGrid";
 import { FloatingTextSlide } from "./context/FloatingTextSlide";
 
 interface StorySlideViewProps {
@@ -337,7 +337,11 @@ export function StorySlideView({
     const { item } = slide;
     return (
       <div className="story-slide story-slide-sender">
-        <div className="story-sender-container" data-story-interactive="true">
+        <div
+          className="story-sender-container"
+          data-item-count={item.highlights.length}
+          data-story-interactive="true"
+        >
           <header className="story-sender-header">
             <div className="story-sender-identity">
               <span className={getRankClass(item.rank)}>#{item.rank}</span>
@@ -353,15 +357,12 @@ export function StorySlideView({
             </span>
           </header>
 
-          <div className="story-sender-highlights">
-            {item.highlights.map((msg) => (
-              <MessageCard
-                key={msg.id}
-                message={msg}
-                compact
-                onExternalVideoPlay={onExternalVideoPlay}
-              />
-            ))}
+          <div className="story-bento-scroll">
+            <SpotlightBentoGrid
+              slideKey={slide.id}
+              highlights={item.highlights}
+              onExternalVideoPlay={onExternalVideoPlay}
+            />
           </div>
         </div>
       </div>
@@ -373,7 +374,11 @@ export function StorySlideView({
     const messageSummary = `Used across ${item.messageCount.toLocaleString()} ${item.messageCount === 1 ? "message" : "messages"}`;
     return (
       <div className="story-slide story-slide-sender story-slide-emote">
-        <div className="story-sender-container story-emote-container" data-story-interactive="true">
+        <div
+          className="story-sender-container story-emote-container"
+          data-item-count={item.highlights.length}
+          data-story-interactive="true"
+        >
           <header className="story-sender-header story-emote-header">
             <div className="story-sender-identity">
               <span className={getRankClass(item.rank)}>#{item.rank}</span>
@@ -390,16 +395,13 @@ export function StorySlideView({
             </span>
           </header>
 
-          <div className="story-sender-highlights">
-            {item.highlights.map((msg) => (
-              <MessageCard
-                key={msg.id}
-                message={msg}
-                compact
-                highlightEmoteKey={item.emoteKey}
-                onExternalVideoPlay={onExternalVideoPlay}
-              />
-            ))}
+          <div className="story-bento-scroll">
+            <SpotlightBentoGrid
+              slideKey={slide.id}
+              highlights={item.highlights}
+              highlightEmoteKey={item.emoteKey}
+              onExternalVideoPlay={onExternalVideoPlay}
+            />
           </div>
         </div>
       </div>
