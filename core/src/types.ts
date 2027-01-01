@@ -1,22 +1,48 @@
 export type MediaType = "text" | "picture" | "video";
 
+export type MediaItemKindHint = "image" | "gifv" | "video" | "external-video";
+
 export interface MediaItem {
   url: string;
   localPath?: string;
+  kind?: MediaItemKindHint;
   contentType?: string;
   filename?: string;
   sizeBytes?: number;
   width?: number;
   height?: number;
+  thumbnailUrl?: string;
+  thumbnailLocalPath?: string;
+  providerName?: string;
+  title?: string;
+  externalUrl?: string;
 }
 
 export interface MessageReaction {
   emoji: string;
   count: number;
+  emojiId?: string;
+  animated?: boolean;
+  localIconPath?: string;
+}
+
+export interface CustomEmojiAsset {
+  id: string;
+  name: string;
+  animated?: boolean;
+  url: string;
+  localPath?: string;
+}
+
+export interface ResolvedMentions {
+  users: Record<string, string>;
+  channels: Record<string, string>;
+  roles: Record<string, string>;
 }
 
 export interface RewindMessage {
   id: string;
+  channelId?: string;
   authorId: string;
   authorName: string;
   authorAvatarUrl?: string;
@@ -85,4 +111,6 @@ export interface RewindSnapshot {
     totalReactions: number;
   };
   categories: CategoryResult[];
+  customEmojis?: Record<string, CustomEmojiAsset>;
+  resolvedMentions?: ResolvedMentions;
 }

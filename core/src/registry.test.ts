@@ -38,13 +38,28 @@ describe("classifyMessageMedia", () => {
     ).toBe("video");
   });
 
-  it("classifies image attachments and embeds as picture", () => {
+  it("classifies image attachments and embeds as picture, including Tenor/Giphy gifv with mp4 video", () => {
     expect(classifyMessageMedia([{ content_type: "image/gif", filename: "funny.gif" }], [])).toBe(
       "picture",
     );
     expect(classifyMessageMedia([], [{ type: "image", image: { url: "https://x/a.png" } }])).toBe(
       "picture",
     );
+    expect(
+      classifyMessageMedia(
+        [],
+        [{ type: "gifv", video: { url: "https://media.tenor.com/abc/tenor.mp4" } }],
+      ),
+    ).toBe("picture");
+  });
+
+  it("classifies non-gifv video embeds (e.g. YouTube) as video", () => {
+    expect(
+      classifyMessageMedia(
+        [],
+        [{ type: "video", video: { url: "https://www.youtube.com/embed/dQw4w9WgXcQ" } }],
+      ),
+    ).toBe("video");
   });
 
   it("defaults to text when no image or video is present", () => {
@@ -53,6 +68,22 @@ describe("classifyMessageMedia", () => {
 });
 
 describe("classifyMediaItem", () => {
+  it("honors explicit kind hints before falling back to extension/contentType", () => {
+    expect(
+      classifyMediaItem({
+        url: "https://media.tenor.com/abc/tenor.mp4",
+        contentType: "video/mp4",
+        kind: "gifv",
+      }),
+    ).toBe("picture");
+    expect(
+      classifyMediaItem({
+        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        kind: "external-video",
+      }),
+    ).toBe("video");
+  });
+
   it("classifies video, picture, and other items by contentType, filename, or url", () => {
     expect(classifyMediaItem({ url: "https://cdn.example/a", contentType: "video/mp4" })).toBe(
       "video",

@@ -28,8 +28,15 @@ const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|avif|bmp)(?:$|\?)/i;
 export type MediaItemKind = "picture" | "video" | "other";
 
 export function classifyMediaItem(
-  item: Pick<MediaItem, "contentType" | "filename" | "url">,
+  item: Pick<MediaItem, "kind" | "contentType" | "filename" | "url">,
 ): MediaItemKind {
+  if (item.kind === "image" || item.kind === "gifv") {
+    return "picture";
+  }
+  if (item.kind === "video" || item.kind === "external-video") {
+    return "video";
+  }
+
   const contentType = item.contentType?.toLowerCase() ?? "";
   if (
     contentType.startsWith("video/") ||
@@ -64,7 +71,9 @@ export function classifyMessageMedia(
       VIDEO_EXT_RE.test(a.filename ?? "") ||
       VIDEO_EXT_RE.test(a.url ?? ""),
   );
-  const hasVideoEmbed = embeds.some((e) => e.type === "video" || Boolean(e.video?.url));
+  const hasVideoEmbed = embeds.some(
+    (e) => e.type !== "gifv" && (e.type === "video" || Boolean(e.video?.url)),
+  );
   if (hasVideoAttachment || hasVideoEmbed) {
     return "video";
   }
