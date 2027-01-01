@@ -56,6 +56,21 @@ export interface RewindReplyReference {
   jumpUrl?: string;
 }
 
+export interface RewindContextMessage {
+  id: string;
+  authorId: string;
+  authorName: string;
+  authorAvatarUrl?: string;
+  content: string;
+  timestamp: string;
+  mediaKind?: ReplyMediaKind;
+}
+
+export interface RewindMessageContext {
+  before?: RewindContextMessage;
+  after?: RewindContextMessage;
+}
+
 export interface RewindMessage {
   id: string;
   channelId?: string;
@@ -71,6 +86,7 @@ export interface RewindMessage {
   mediaItems: MediaItem[];
   jumpUrl: string;
   replyTo?: RewindReplyReference | null;
+  context?: RewindMessageContext;
 }
 
 export interface RankedMessageItem {

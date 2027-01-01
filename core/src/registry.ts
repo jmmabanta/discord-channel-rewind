@@ -6,7 +6,10 @@ import type {
   MediaItem,
   MediaType,
   MessageReaction,
+  ReplyMediaKind,
+  RewindContextMessage,
   RewindMessage,
+  RewindMessageContext,
   RewindSnapshot,
   SenderSpotlightItem,
 } from "./types.js";
@@ -26,6 +29,9 @@ export interface RawEmbedLike {
 
 const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|avi|mkv)(?:$|\?)/i;
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|avif|bmp)(?:$|\?)/i;
+const NUMERIC_ID_RE = /^\d+$/;
+
+export const DEFAULT_CONTEXT_WINDOW_MS = 30 * 60 * 1000;
 
 export type MediaItemKind = "picture" | "video" | "other";
 
@@ -131,6 +137,193 @@ export class CategoryRegistry {
   }
 }
 
+export function isTextOnlyMessage(message: RewindMessage): boolean {
+  const hasMediaAttachment = message.mediaItems.some((item) => {
+    const kind = classifyMediaItem(item);
+    return kind === "picture" || kind === "video";
+  });
+  return message.mediaItems.length === 0 ? message.mediaType === "text" : !hasMediaAttachment;
+}
+
+export function getContextMediaKind(message: RewindMessage): ReplyMediaKind | undefined {
+  if (message.mediaItems.some((item) => item.kind === "gifv")) {
+    return "gif";
+  }
+  if (
+    message.mediaItems.some(
+      (item) =>
+        item.kind === "video" ||
+        item.kind === "external-video" ||
+        classifyMediaItem(item) === "video",
+    )
+  ) {
+    return "video";
+  }
+  if (message.mediaItems.some((item) => classifyMediaItem(item) === "picture")) {
+    return "image";
+  }
+  if (message.mediaItems.length === 0 && message.mediaType === "video") {
+    return "video";
+  }
+  if (message.mediaItems.length === 0 && message.mediaType === "picture") {
+    return "image";
+  }
+  return undefined;
+}
+
+export function compareChronologically(a: RewindMessage, b: RewindMessage): number {
+  const aMs = Date.parse(a.timestamp);
+  const bMs = Date.parse(b.timestamp);
+  const aFinite = Number.isFinite(aMs);
+  const bFinite = Number.isFinite(bMs);
+
+  if (aFinite && bFinite && aMs !== bMs) {
+    return aMs - bMs;
+  }
+  if (aFinite !== bFinite) {
+    return aFinite ? -1 : 1;
+  }
+
+  if (NUMERIC_ID_RE.test(a.id) && NUMERIC_ID_RE.test(b.id)) {
+    const aId = BigInt(a.id);
+    const bId = BigInt(b.id);
+    if (aId !== bId) {
+      return aId < bId ? -1 : 1;
+    }
+    return 0;
+  }
+
+  return a.id.localeCompare(b.id);
+}
+
+function toContextMessage(candidate: RewindMessage): RewindContextMessage {
+  const mediaKind = getContextMediaKind(candidate);
+  return {
+    id: candidate.id,
+    authorId: candidate.authorId,
+    authorName: candidate.authorName,
+    ...(candidate.authorAvatarUrl ? { authorAvatarUrl: candidate.authorAvatarUrl } : {}),
+    content: candidate.content,
+    timestamp: candidate.timestamp,
+    ...(mediaKind ? { mediaKind } : {}),
+  };
+}
+
+export function attachMessageContext(
+  categories: readonly CategoryResult[],
+  allHumanMessages: readonly RewindMessage[],
+  maxGapMs = DEFAULT_CONTEXT_WINDOW_MS,
+): CategoryResult[] {
+  const byChannel = new Map<string, RewindMessage[]>();
+  for (const msg of allHumanMessages) {
+    const channelKey = msg.channelId ?? "__default__";
+    const list = byChannel.get(channelKey);
+    if (list) {
+      list.push(msg);
+    } else {
+      byChannel.set(channelKey, [msg]);
+    }
+  }
+
+  const indexById = new Map<string, { list: RewindMessage[]; index: number }>();
+  for (const list of byChannel.values()) {
+    list.sort(compareChronologically);
+    for (let i = 0; i < list.length; i += 1) {
+      indexById.set(list[i]!.id, { list, index: i });
+    }
+  }
+
+  const withContext = (msg: RewindMessage): RewindMessage => {
+    if (!isTextOnlyMessage(msg) || msg.content.trim().length === 0) {
+      return msg;
+    }
+
+    const location = indexById.get(msg.id);
+    if (!location) {
+      return msg;
+    }
+
+    const targetMs = Date.parse(msg.timestamp);
+    if (!Number.isFinite(targetMs)) {
+      return msg;
+    }
+
+    const { list, index } = location;
+    let before: RewindContextMessage | undefined;
+
+    if (!msg.replyTo) {
+      for (let i = index - 1; i >= 0; i -= 1) {
+        const candidate = list[i]!;
+        const delta = targetMs - Date.parse(candidate.timestamp);
+        if (!Number.isFinite(delta) || delta > maxGapMs) {
+          break;
+        }
+        if (candidate.content.trim().length > 0) {
+          before = toContextMessage(candidate);
+          break;
+        }
+      }
+    }
+
+    let after: RewindContextMessage | undefined;
+    for (let i = index + 1; i < list.length; i += 1) {
+      const candidate = list[i]!;
+      const delta = Date.parse(candidate.timestamp) - targetMs;
+      if (!Number.isFinite(delta) || delta > maxGapMs) {
+        break;
+      }
+      if (candidate.content.trim().length > 0) {
+        after = toContextMessage(candidate);
+        break;
+      }
+    }
+
+    if (!before && !after) {
+      return msg;
+    }
+
+    const context: RewindMessageContext = {
+      ...(before ? { before } : {}),
+      ...(after ? { after } : {}),
+    };
+
+    return {
+      ...msg,
+      context,
+    };
+  };
+
+  return categories.map((category) => {
+    if (category.kind === "ranked-messages") {
+      return {
+        ...category,
+        items: category.items.map((item) => ({
+          ...item,
+          message: withContext(item.message),
+        })),
+      };
+    }
+
+    if (category.kind === "sender-spotlight") {
+      return {
+        ...category,
+        items: category.items.map((item) => ({
+          ...item,
+          highlights: item.highlights.map(withContext),
+        })),
+      };
+    }
+
+    return {
+      ...category,
+      items: category.items.map((item) => ({
+        ...item,
+        highlights: item.highlights.map(withContext),
+      })),
+    };
+  });
+}
+
 function buildTopMediaCategory(
   id: string,
   title: string,
@@ -147,13 +340,7 @@ function buildTopMediaCategory(
 
       for (const message of messages) {
         if (mediaType === "text") {
-          const hasMediaAttachment = message.mediaItems.some((item) => {
-            const kind = classifyMediaItem(item);
-            return kind === "picture" || kind === "video";
-          });
-          const isTextOnly =
-            message.mediaItems.length === 0 ? message.mediaType === "text" : !hasMediaAttachment;
-          if (isTextOnly && message.content.trim().length > 0) {
+          if (isTextOnlyMessage(message) && message.content.trim().length > 0) {
             projected.push(message);
           }
           continue;
@@ -459,6 +646,6 @@ export function buildRewindSnapshot(
       uniqueSenders,
       totalReactions,
     },
-    categories: registry.runAll(humanMessages, context),
+    categories: attachMessageContext(registry.runAll(humanMessages, context), humanMessages),
   };
 }

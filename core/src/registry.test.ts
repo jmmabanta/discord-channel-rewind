@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   CategoryRegistry,
+  DEFAULT_CONTEXT_WINDOW_MS,
+  attachMessageContext,
   buildRewindSnapshot,
   classifyMediaItem,
   classifyMessageMedia,
   compareByReactionsThenOldest,
+  compareChronologically,
   createDefaultRegistry,
+  getContextMediaKind,
   getReactionEmoteKey,
+  isTextOnlyMessage,
 } from "./registry.js";
 import type { RewindMessage } from "./types.js";
 
@@ -492,6 +497,490 @@ describe("top-emotes category", () => {
     expect(tieEmotes?.kind).toBe("emote-spotlight");
     if (tieEmotes?.kind === "emote-spotlight") {
       expect(tieEmotes.items.map((i) => i.emoji)).toEqual(["✨", "🚀"]);
+    }
+  });
+});
+
+describe("message context helpers", () => {
+  it("exports DEFAULT_CONTEXT_WINDOW_MS as 30 minutes", () => {
+    expect(DEFAULT_CONTEXT_WINDOW_MS).toBe(30 * 60 * 1000);
+  });
+
+  it("classifies text-only messages consistently with top-messages rules", () => {
+    expect(isTextOnlyMessage(makeMessage({ mediaType: "text", mediaItems: [] }))).toBe(true);
+    expect(isTextOnlyMessage(makeMessage({ mediaType: "picture", mediaItems: [] }))).toBe(false);
+    expect(isTextOnlyMessage(makeMessage({ mediaType: "video", mediaItems: [] }))).toBe(false);
+    expect(
+      isTextOnlyMessage(
+        makeMessage({
+          mediaType: "text",
+          mediaItems: [{ url: "https://cdn.example/readme.txt" }],
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isTextOnlyMessage(
+        makeMessage({
+          mediaType: "picture",
+          mediaItems: [{ url: "https://cdn.example/pic.png", kind: "image" }],
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isTextOnlyMessage(
+        makeMessage({
+          mediaType: "video",
+          mediaItems: [{ url: "https://cdn.example/vid.mp4", kind: "video" }],
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it("derives context mediaKind for gif, video, image, and none", () => {
+    expect(
+      getContextMediaKind(
+        makeMessage({
+          mediaType: "picture",
+          mediaItems: [{ url: "https://media.tenor.com/a.mp4", kind: "gifv" }],
+        }),
+      ),
+    ).toBe("gif");
+    expect(
+      getContextMediaKind(
+        makeMessage({
+          mediaType: "picture",
+          mediaItems: [
+            { url: "https://cdn.example/a.png", kind: "image" },
+            { url: "https://media.tenor.com/a.mp4", kind: "gifv" },
+          ],
+        }),
+      ),
+    ).toBe("gif");
+    expect(
+      getContextMediaKind(
+        makeMessage({
+          mediaType: "video",
+          mediaItems: [
+            { url: "https://cdn.example/a.png", kind: "image" },
+            { url: "https://youtube.com/watch?v=1", kind: "external-video" },
+          ],
+        }),
+      ),
+    ).toBe("video");
+    expect(
+      getContextMediaKind(
+        makeMessage({
+          mediaType: "picture",
+          mediaItems: [{ url: "https://cdn.example/a.png", contentType: "image/png" }],
+        }),
+      ),
+    ).toBe("image");
+    expect(getContextMediaKind(makeMessage({ mediaType: "video", mediaItems: [] }))).toBe("video");
+    expect(getContextMediaKind(makeMessage({ mediaType: "picture", mediaItems: [] }))).toBe(
+      "image",
+    );
+    expect(getContextMediaKind(makeMessage({ mediaType: "text", mediaItems: [] }))).toBeUndefined();
+  });
+
+  it("sorts chronologically with BigInt snowflake tie-breaking and handles non-finite timestamps", () => {
+    const a = makeMessage({ id: "9007199254740993", timestamp: "2026-01-01T12:00:00.000Z" });
+    const b = makeMessage({ id: "90071992547409910", timestamp: "2026-01-01T12:00:00.000Z" });
+    const earlier = makeMessage({ id: "999", timestamp: "2026-01-01T11:59:59.000Z" });
+    const invalid = makeMessage({ id: "1", timestamp: "not-a-date" });
+    const invalidLater = makeMessage({ id: "2", timestamp: "also-bad" });
+
+    expect(
+      [b, invalidLater, a, invalid, earlier].sort(compareChronologically).map((m) => m.id),
+    ).toEqual(["999", "9007199254740993", "90071992547409910", "1", "2"]);
+  });
+});
+
+describe("attachMessageContext", () => {
+  const baseMs = Date.parse("2026-05-01T12:00:00.000Z");
+  const atOffset = (offsetMs: number) => new Date(baseMs + offsetMs).toISOString();
+
+  it("attaches before and after neighbors within 30 minutes and includes exact boundary", () => {
+    const before = makeMessage({
+      id: "1",
+      authorId: "u1",
+      authorName: "Alice",
+      authorAvatarUrl: "https://cdn.example/alice.png",
+      content: "setup",
+      timestamp: atOffset(-30 * 60 * 1000),
+    });
+    const winner = makeMessage({
+      id: "2",
+      authorId: "u2",
+      authorName: "Bob",
+      content: "punchline",
+      timestamp: atOffset(0),
+      reactionCount: 10,
+    });
+    const after = makeMessage({
+      id: "3",
+      authorId: "u3",
+      authorName: "Carol",
+      content: "lmao",
+      timestamp: atOffset(30 * 60 * 1000),
+    });
+
+    const snapshot = buildRewindSnapshot(
+      [after, winner, before],
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+
+    const topMessages = snapshot.categories.find((c) => c.id === "top-messages");
+    expect(topMessages?.kind).toBe("ranked-messages");
+    if (topMessages?.kind !== "ranked-messages") return;
+
+    const result = topMessages.items.find((i) => i.message.id === "2")?.message;
+    expect(result?.context).toEqual({
+      before: {
+        id: "1",
+        authorId: "u1",
+        authorName: "Alice",
+        authorAvatarUrl: "https://cdn.example/alice.png",
+        content: "setup",
+        timestamp: before.timestamp,
+      },
+      after: {
+        id: "3",
+        authorId: "u3",
+        authorName: "Carol",
+        content: "lmao",
+        timestamp: after.timestamp,
+      },
+    });
+  });
+
+  it("excludes neighbors beyond the 30-minute boundary by 1ms and omits empty context", () => {
+    const tooEarly = makeMessage({
+      id: "1",
+      content: "too early",
+      timestamp: atOffset(-(30 * 60 * 1000 + 1)),
+    });
+    const winner = makeMessage({
+      id: "2",
+      content: "isolated",
+      timestamp: atOffset(0),
+      reactionCount: 5,
+    });
+    const tooLate = makeMessage({
+      id: "3",
+      content: "too late",
+      timestamp: atOffset(30 * 60 * 1000 + 1),
+    });
+
+    const snapshot = buildRewindSnapshot(
+      [tooEarly, winner, tooLate],
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+
+    const topMessages = snapshot.categories.find((c) => c.id === "top-messages");
+    expect(topMessages?.kind).toBe("ranked-messages");
+    if (topMessages?.kind !== "ranked-messages") return;
+
+    const result = topMessages.items.find((i) => i.message.id === "2")?.message;
+    expect(result?.context).toBeUndefined();
+    expect("context" in (result ?? {})).toBe(false);
+  });
+
+  it("skips pure media-only messages with empty text and includes media+caption neighbors with mediaKind", () => {
+    const captionImage = makeMessage({
+      id: "1",
+      authorId: "u1",
+      authorName: "Alice",
+      content: "look at this",
+      timestamp: atOffset(-5 * 60 * 1000),
+      mediaType: "picture",
+      mediaItems: [{ url: "https://cdn.example/photo.png", kind: "image" }],
+    });
+    const pureMediaBefore = makeMessage({
+      id: "2",
+      content: "   ",
+      timestamp: atOffset(-2 * 60 * 1000),
+      mediaType: "picture",
+      mediaItems: [{ url: "https://cdn.example/blank.png", kind: "image" }],
+    });
+    const winner = makeMessage({
+      id: "3",
+      authorId: "u2",
+      authorName: "Bob",
+      content: "iconic response",
+      timestamp: atOffset(0),
+      reactionCount: 20,
+    });
+    const pureMediaAfter = makeMessage({
+      id: "4",
+      content: "",
+      timestamp: atOffset(1 * 60 * 1000),
+      mediaType: "video",
+      mediaItems: [{ url: "https://cdn.example/clip.mp4", kind: "video" }],
+    });
+    const captionGif = makeMessage({
+      id: "5",
+      authorId: "u3",
+      authorName: "Carol",
+      content: "me rn",
+      timestamp: atOffset(3 * 60 * 1000),
+      mediaType: "picture",
+      mediaItems: [{ url: "https://media.tenor.com/abc.mp4", kind: "gifv" }],
+    });
+    const captionVideo = makeMessage({
+      id: "6",
+      authorId: "u4",
+      authorName: "Dan",
+      content: "here is proof",
+      timestamp: atOffset(4 * 60 * 1000),
+      mediaType: "video",
+      mediaItems: [{ url: "https://cdn.example/proof.mp4", kind: "video" }],
+    });
+
+    const snapshot = buildRewindSnapshot(
+      [captionImage, pureMediaBefore, winner, pureMediaAfter, captionGif, captionVideo],
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+
+    const topMessages = snapshot.categories.find((c) => c.id === "top-messages");
+    expect(topMessages?.kind).toBe("ranked-messages");
+    if (topMessages?.kind !== "ranked-messages") return;
+
+    const result = topMessages.items.find((i) => i.message.id === "3")?.message;
+    expect(result?.context?.before).toMatchObject({
+      id: "1",
+      mediaKind: "image",
+      content: "look at this",
+    });
+    expect(result?.context?.after).toMatchObject({ id: "5", mediaKind: "gif", content: "me rn" });
+
+    // Also verify video caption mediaKind when selected directly
+    const textWinner = makeMessage({
+      id: "3b",
+      content: "wait what",
+      timestamp: atOffset(3.5 * 60 * 1000),
+    });
+    const withVideoAfter = attachMessageContext(
+      [
+        {
+          id: "top-messages",
+          title: "Top",
+          description: "Test",
+          kind: "ranked-messages",
+          items: [{ rank: 1, message: textWinner }],
+        },
+      ],
+      [textWinner, captionVideo],
+    );
+    expect(withVideoAfter[0]?.kind).toBe("ranked-messages");
+    if (withVideoAfter[0]?.kind === "ranked-messages") {
+      expect(withVideoAfter[0].items[0]?.message.context?.after).toMatchObject({
+        id: "6",
+        mediaKind: "video",
+        content: "here is proof",
+      });
+    }
+  });
+
+  it("scopes context strictly by channelId (isolating threads from the main channel)", () => {
+    const mainBefore = makeMessage({
+      id: "1",
+      channelId: "main",
+      content: "main before",
+      timestamp: atOffset(-60 * 1000),
+    });
+    const threadWinner = makeMessage({
+      id: "2",
+      channelId: "thread-1",
+      content: "thread message",
+      timestamp: atOffset(0),
+      reactionCount: 10,
+    });
+    const mainAfter = makeMessage({
+      id: "3",
+      channelId: "main",
+      content: "main after",
+      timestamp: atOffset(60 * 1000),
+    });
+
+    const snapshot = buildRewindSnapshot(
+      [mainBefore, threadWinner, mainAfter],
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+
+    const topMessages = snapshot.categories.find((c) => c.id === "top-messages");
+    expect(topMessages?.kind).toBe("ranked-messages");
+    if (topMessages?.kind !== "ranked-messages") return;
+
+    const result = topMessages.items.find((i) => i.message.id === "2")?.message;
+    expect(result?.context).toBeUndefined();
+  });
+
+  it("includes same-author consecutive messages as context", () => {
+    const first = makeMessage({
+      id: "1",
+      authorId: "u1",
+      authorName: "Alice",
+      content: "first part",
+      timestamp: atOffset(-10 * 1000),
+    });
+    const second = makeMessage({
+      id: "2",
+      authorId: "u1",
+      authorName: "Alice",
+      content: "second part",
+      timestamp: atOffset(0),
+      reactionCount: 10,
+    });
+    const third = makeMessage({
+      id: "3",
+      authorId: "u1",
+      authorName: "Alice",
+      content: "third part",
+      timestamp: atOffset(10 * 1000),
+    });
+
+    const snapshot = buildRewindSnapshot(
+      [first, second, third],
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+
+    const topMessages = snapshot.categories.find((c) => c.id === "top-messages");
+    expect(topMessages?.kind).toBe("ranked-messages");
+    if (topMessages?.kind !== "ranked-messages") return;
+
+    const result = topMessages.items.find((i) => i.message.id === "2")?.message;
+    expect(result?.context?.before?.id).toBe("1");
+    expect(result?.context?.after?.id).toBe("3");
+  });
+
+  it.each(["ok", "deleted", "unavailable"] as const)(
+    "skips before context while keeping after context when replyTo status is %s",
+    (status) => {
+      const before = makeMessage({
+        id: "1",
+        content: "unrelated before",
+        timestamp: atOffset(-30 * 1000),
+      });
+      const replyWinner = makeMessage({
+        id: "2",
+        content: "my reply",
+        timestamp: atOffset(0),
+        reactionCount: 15,
+        replyTo: { id: "0", status },
+      });
+      const after = makeMessage({
+        id: "3",
+        content: "follow up",
+        timestamp: atOffset(30 * 1000),
+      });
+
+      const snapshot = buildRewindSnapshot(
+        [before, replyWinner, after],
+        { year: 2026, timezone: "UTC", channelName: "general" },
+        createDefaultRegistry(),
+      );
+
+      const topMessages = snapshot.categories.find((c) => c.id === "top-messages");
+      expect(topMessages?.kind).toBe("ranked-messages");
+      if (topMessages?.kind !== "ranked-messages") return;
+
+      const result = topMessages.items.find((i) => i.message.id === "2")?.message;
+      expect(result?.context?.before).toBeUndefined();
+      expect("before" in (result?.context ?? {})).toBe(false);
+      expect(result?.context?.after?.id).toBe("3");
+    },
+  );
+
+  it("attaches context to text-only winners across top-messages, top-prolific-senders, and top-emotes, but not media winners", () => {
+    const before = makeMessage({
+      id: "1",
+      authorId: "u2",
+      authorName: "Bob",
+      content: "context before",
+      timestamp: atOffset(-60 * 1000),
+    });
+    const textWinner = makeMessage({
+      id: "2",
+      authorId: "u1",
+      authorName: "Alice",
+      content: "winning text",
+      timestamp: atOffset(0),
+      reactionCount: 10,
+      reactions: [{ emoji: "🔥", count: 10 }],
+    });
+    const mediaWinner = makeMessage({
+      id: "3",
+      authorId: "u1",
+      authorName: "Alice",
+      content: "winning photo caption",
+      timestamp: atOffset(30 * 1000),
+      reactionCount: 20,
+      reactions: [{ emoji: "🔥", count: 20 }],
+      mediaType: "picture",
+      mediaItems: [{ url: "https://cdn.example/win.png", kind: "image" }],
+    });
+    const after = makeMessage({
+      id: "4",
+      authorId: "u3",
+      authorName: "Carol",
+      content: "context after",
+      timestamp: atOffset(60 * 1000),
+    });
+
+    const input = [before, textWinner, mediaWinner, after];
+    const snapshot = buildRewindSnapshot(
+      input,
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+
+    const topMessages = snapshot.categories.find((c) => c.id === "top-messages");
+    const topPictures = snapshot.categories.find((c) => c.id === "top-pictures");
+    const topSenders = snapshot.categories.find((c) => c.id === "top-prolific-senders");
+    const topEmotes = snapshot.categories.find((c) => c.id === "top-emotes");
+
+    expect(topMessages?.kind).toBe("ranked-messages");
+    if (topMessages?.kind === "ranked-messages") {
+      expect(topMessages.items.find((i) => i.message.id === "2")?.message.context).toMatchObject({
+        before: { id: "1" },
+        after: { id: "3", mediaKind: "image" },
+      });
+    }
+
+    expect(topPictures?.kind).toBe("ranked-messages");
+    if (topPictures?.kind === "ranked-messages") {
+      expect(topPictures.items[0]?.message.context).toBeUndefined();
+    }
+
+    expect(topSenders?.kind).toBe("sender-spotlight");
+    if (topSenders?.kind === "sender-spotlight") {
+      const alice = topSenders.items.find((i) => i.authorId === "u1");
+      expect(alice?.highlights.find((h) => h.id === "2")?.context).toMatchObject({
+        before: { id: "1" },
+        after: { id: "3", mediaKind: "image" },
+      });
+      expect(alice?.highlights.find((h) => h.id === "3")?.context).toBeUndefined();
+    }
+
+    expect(topEmotes?.kind).toBe("emote-spotlight");
+    if (topEmotes?.kind === "emote-spotlight") {
+      const fire = topEmotes.items.find((i) => i.emoteKey === "unicode:🔥");
+      expect(fire?.highlights.find((h) => h.id === "2")?.context).toMatchObject({
+        before: { id: "1" },
+        after: { id: "3", mediaKind: "image" },
+      });
+      expect(fire?.highlights.find((h) => h.id === "3")?.context).toBeUndefined();
+    }
+
+    // Verify original input messages were never mutated
+    for (const msg of input) {
+      expect(msg.context).toBeUndefined();
+      expect("context" in msg).toBe(false);
     }
   });
 });
