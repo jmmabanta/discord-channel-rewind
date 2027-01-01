@@ -472,6 +472,10 @@ export function StorySlideView({
     [brokenIndices, onVideoError, playableVideoIndices],
   );
 
+  const hasExternalEmbed = message.mediaItems.some(
+    (mediaItem, idx) => !brokenIndices.has(idx) && mediaItem.kind === "external-video",
+  );
+
   return (
     <div className={`story-slide story-slide-media ${meta.themeClass}`}>
       {ambientImageUrl && !backdropFailed && (
@@ -495,6 +499,7 @@ export function StorySlideView({
           className="story-media-stage"
           data-count={getMediaGridCountAttr(message.mediaItems.length)}
           data-media-type={message.mediaType}
+          data-has-external-embed={hasExternalEmbed ? "true" : undefined}
         >
           {message.mediaItems.map((mediaItem, idx) => {
             if (brokenIndices.has(idx)) {
