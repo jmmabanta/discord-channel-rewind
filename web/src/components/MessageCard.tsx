@@ -10,10 +10,12 @@ import {
 import { getInitialBrokenMediaIndices, getPlayableVideoSrc } from "../story/storyEngine";
 import { resolveExternalVideoEmbed } from "../story/externalVideoEmbed";
 import { DiscordText } from "./DiscordText";
+import { resolveVisibleMessageContext } from "./MessageContext";
 import { ReplyPreview } from "./ReplyPreview";
 import { useSnapshotAssets } from "./SnapshotAssetsContext";
 import { SyncedExternalVideoPlayer } from "./SyncedExternalVideoPlayer";
 import { TwitterEmbedPlayer } from "./TwitterEmbedPlayer";
+import { FloatingCompactCard } from "./context/FloatingCompactCard";
 
 const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -434,8 +436,15 @@ export function MessageCard({
   const mediaCountAttr =
     message.mediaItems.length <= 1 ? "1" : message.mediaItems.length === 2 ? "2" : "many";
 
+  const { before: beforeContext, after: afterContext } = resolveVisibleMessageContext(message);
+
   return (
-    <article className={`message-card${compact ? " message-card-compact" : ""}`}>
+    <FloatingCompactCard
+      message={message}
+      before={beforeContext}
+      after={afterContext}
+      compact={compact}
+    >
       <ReplyPreview replyTo={message.replyTo} variant="compact" />
       <header className="message-header">
         <div className="message-author-group">
@@ -572,6 +581,6 @@ export function MessageCard({
           <span className="reaction-empty">No reactions</span>
         )}
       </footer>
-    </article>
+    </FloatingCompactCard>
   );
 }

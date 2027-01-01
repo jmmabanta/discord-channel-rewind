@@ -1,4 +1,4 @@
-import { classifyMediaItem, type RewindMessage } from "@rewind/core";
+import { classifyMediaItem, isTextOnlyMessage, type RewindMessage } from "@rewind/core";
 import { getPlayableVideoSrc, type StorySlide } from "./storyEngine";
 
 export interface SlideAssetUrls {
@@ -35,6 +35,19 @@ function addMessageAssets(message: RewindMessage, images: Set<string>, videos: S
       message.replyTo.thumbnailLocalPath?.trim() || message.replyTo.thumbnailUrl?.trim();
     if (replyThumb) {
       images.add(replyThumb);
+    }
+  }
+
+  if (isTextOnlyMessage(message) && message.context) {
+    if (!message.replyTo) {
+      const beforeAvatar = message.context.before?.authorAvatarUrl?.trim();
+      if (beforeAvatar) {
+        images.add(beforeAvatar);
+      }
+    }
+    const afterAvatar = message.context.after?.authorAvatarUrl?.trim();
+    if (afterAvatar) {
+      images.add(afterAvatar);
     }
   }
 

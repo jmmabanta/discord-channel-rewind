@@ -27,8 +27,10 @@ import {
   UnavailableMediaWarning,
 } from "./MessageCard";
 import { DiscordText } from "./DiscordText";
+import { resolveVisibleMessageContext } from "./MessageContext";
 import { ReplyPreview } from "./ReplyPreview";
 import { useSnapshotAssets } from "./SnapshotAssetsContext";
+import { FloatingTextSlide } from "./context/FloatingTextSlide";
 
 interface StorySlideViewProps {
   slide: StorySlide;
@@ -188,13 +190,6 @@ function StoryVideoPlayer({
       }}
     />
   );
-}
-
-function getTextSizeClass(content: string): string {
-  const len = content.trim().length;
-  if (len <= 80) return "story-quote-text story-quote-lg";
-  if (len <= 220) return "story-quote-text story-quote-md";
-  return "story-quote-text story-quote-sm";
 }
 
 function getMediaGridCountAttr(count: number): "1" | "2" | "many" {
@@ -418,48 +413,8 @@ export function StorySlideView({
     message.mediaItems.length > 0;
 
   if (!isMediaSlide) {
-    return (
-      <div className="story-slide story-slide-text">
-        <article className="story-quote-card">
-          <div className="story-quote-top">
-            <ReplyPreview replyTo={message.replyTo} variant="quote" />
-            <header className="story-quote-header">
-              <div className="story-author-group">
-                <span className={getRankClass(item.rank)}>#{item.rank}</span>
-                <AuthorAvatar
-                  name={message.authorName}
-                  avatarUrl={message.authorAvatarUrl}
-                  size="md"
-                />
-                <div className="message-author-meta">
-                  <span className="message-author-name">{message.authorName}</span>
-                  <time className="message-timestamp" dateTime={message.timestamp}>
-                    {formatTimestamp(message.timestamp)}
-                  </time>
-                </div>
-              </div>
-              <a
-                className="story-jump-link"
-                href={message.jumpUrl}
-                target="_blank"
-                rel="noreferrer"
-                data-story-interactive="true"
-              >
-                Jump ↗
-              </a>
-            </header>
-          </div>
-
-          <div className="story-quote-body" data-story-interactive="true">
-            <DiscordText content={message.content} className={getTextSizeClass(message.content)} />
-          </div>
-
-          <footer className="story-quote-footer">
-            <StoryReactions message={message} />
-          </footer>
-        </article>
-      </div>
-    );
+    const { before, after } = resolveVisibleMessageContext(message);
+    return <FloatingTextSlide rank={item.rank} message={message} before={before} after={after} />;
   }
 
   const ambientImageUrl = availability.allMissing

@@ -319,6 +319,149 @@ describe("slidePreloader", () => {
         videos: [],
       });
     });
+
+    it("collects context avatars for text-only messages", () => {
+      const category: CategoryResult = {
+        id: "top-messages",
+        title: "Top Messages",
+        description: "Top messages",
+        kind: "ranked-messages",
+        items: [
+          {
+            rank: 1,
+            message: makeMessage({
+              id: "m-ctx",
+              authorAvatarUrl: "./media/avatar-alice.png",
+              context: {
+                before: {
+                  id: "b1",
+                  authorId: "u2",
+                  authorName: "Bob",
+                  authorAvatarUrl: "./media/avatar-bob.png",
+                  content: "Before",
+                  timestamp: "2026-06-01T11:59:00.000Z",
+                },
+                after: {
+                  id: "a1",
+                  authorId: "u3",
+                  authorName: "Carol",
+                  authorAvatarUrl: "./media/avatar-carol.png",
+                  content: "After",
+                  timestamp: "2026-06-01T12:01:00.000Z",
+                },
+              },
+            }),
+          },
+        ],
+      };
+
+      const slides = buildCategorySlides(category);
+      const slide = slides[1] as StorySlide;
+      expect(collectSlideAssetUrls(slide)).toEqual({
+        images: ["./media/avatar-alice.png", "./media/avatar-bob.png", "./media/avatar-carol.png"],
+        videos: [],
+      });
+    });
+
+    it("skips context before avatar when replyTo is set while still preloading after avatar", () => {
+      const category: CategoryResult = {
+        id: "top-messages",
+        title: "Top Messages",
+        description: "Top messages",
+        kind: "ranked-messages",
+        items: [
+          {
+            rank: 1,
+            message: makeMessage({
+              id: "m-ctx-reply",
+              authorAvatarUrl: "./media/avatar-alice.png",
+              replyTo: {
+                status: "ok",
+                authorName: "Dave",
+                authorAvatarUrl: "./media/avatar-dave.png",
+                content: "Replied message",
+              },
+              context: {
+                before: {
+                  id: "b1",
+                  authorId: "u2",
+                  authorName: "Bob",
+                  authorAvatarUrl: "./media/avatar-bob.png",
+                  content: "Before",
+                  timestamp: "2026-06-01T11:59:00.000Z",
+                },
+                after: {
+                  id: "a1",
+                  authorId: "u3",
+                  authorName: "Carol",
+                  authorAvatarUrl: "./media/avatar-carol.png",
+                  content: "After",
+                  timestamp: "2026-06-01T12:01:00.000Z",
+                },
+              },
+            }),
+          },
+        ],
+      };
+
+      const slides = buildCategorySlides(category);
+      const slide = slides[1] as StorySlide;
+      expect(collectSlideAssetUrls(slide)).toEqual({
+        images: ["./media/avatar-alice.png", "./media/avatar-dave.png", "./media/avatar-carol.png"],
+        videos: [],
+      });
+    });
+
+    it("ignores context avatars on non-text messages", () => {
+      const category: CategoryResult = {
+        id: "top-pictures",
+        title: "Top Pictures",
+        description: "Top pictures",
+        kind: "ranked-messages",
+        items: [
+          {
+            rank: 1,
+            message: makeMessage({
+              id: "m-pic-ctx",
+              authorAvatarUrl: "./media/avatar-alice.png",
+              mediaType: "picture",
+              mediaItems: [
+                {
+                  url: "https://cdn.example/pic.png",
+                  localPath: "./media/pic.png",
+                  contentType: "image/png",
+                },
+              ],
+              context: {
+                before: {
+                  id: "b1",
+                  authorId: "u2",
+                  authorName: "Bob",
+                  authorAvatarUrl: "./media/avatar-bob.png",
+                  content: "Before",
+                  timestamp: "2026-06-01T11:59:00.000Z",
+                },
+                after: {
+                  id: "a1",
+                  authorId: "u3",
+                  authorName: "Carol",
+                  authorAvatarUrl: "./media/avatar-carol.png",
+                  content: "After",
+                  timestamp: "2026-06-01T12:01:00.000Z",
+                },
+              },
+            }),
+          },
+        ],
+      };
+
+      const slides = buildCategorySlides(category);
+      const slide = slides[1] as StorySlide;
+      expect(collectSlideAssetUrls(slide)).toEqual({
+        images: ["./media/avatar-alice.png", "./media/pic.png"],
+        videos: [],
+      });
+    });
   });
 
   describe("computeAdaptiveDeltaMs", () => {
