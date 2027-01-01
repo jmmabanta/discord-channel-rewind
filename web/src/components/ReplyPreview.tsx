@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ReplyMediaKind, RewindReplyReference } from "@rewind/core";
+import { DiscordJumpLink } from "./DiscordJumpLink";
 import { DiscordText } from "./DiscordText";
 import { AuthorAvatar } from "./MessageCard";
 
@@ -86,17 +87,14 @@ export function ReplyPreview({
       </div>
 
       {replyTo.jumpUrl && (
-        <a
+        <DiscordJumpLink
           className="reply-jump-link"
           href={replyTo.jumpUrl}
-          target="_blank"
-          rel="noreferrer"
           title="Open replied message in Discord"
           aria-label="Open replied message in Discord"
-          data-story-interactive="true"
         >
           ↗
-        </a>
+        </DiscordJumpLink>
       )}
     </div>
   );

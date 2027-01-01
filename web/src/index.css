@@ -1912,7 +1912,10 @@ body,
   .story-hud-btn,
   .story-volume-popover,
   .story-edge-nav,
-  .story-end-btn {
+  .story-end-btn,
+  .discord-jump-toast,
+  .discord-jump-toast-action,
+  .discord-jump-toast-close {
     animation: none;
     transition: none;
   }
@@ -2462,5 +2465,102 @@ body,
 
   .external-video-toolbar-title {
     display: none;
+  }
+}
+
+/* ---------- Discord App Deep-Link Fallback Toast ---------- */
+
+.discord-jump-toast {
+  position: fixed;
+  top: calc(max(0.75rem, env(safe-area-inset-top)) + 4.4rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  max-width: calc(100vw - 2rem);
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem 0.55rem 0.95rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(15, 18, 28, 0.92);
+  color: #f3f4f6;
+  font-size: 0.88rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(12px);
+  animation: discordToastIn 0.2s ease-out;
+}
+
+@keyframes discordToastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.discord-jump-toast-text {
+  color: rgba(243, 244, 246, 0.92);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.discord-jump-toast-action {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.32rem 0.72rem;
+  border-radius: 999px;
+  background: #5865f2;
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease;
+}
+
+.discord-jump-toast-action:hover {
+  background: #4752c4;
+}
+
+.discord-jump-toast-action:focus-visible,
+.discord-jump-toast-close:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 2px;
+}
+
+.discord-jump-toast-close {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.75rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.discord-jump-toast-close:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+@media (max-width: 480px) {
+  .discord-jump-toast {
+    border-radius: 16px;
+    padding: 0.65rem 0.8rem;
   }
 }

@@ -4,6 +4,7 @@ import {
   getContextMediaBadgeLabel,
   type TextSlideContextProps,
 } from "../MessageContext";
+import { DiscordJumpLink } from "../DiscordJumpLink";
 import { DiscordText } from "../DiscordText";
 import { AuthorAvatar, formatTimestamp, getRankClass, ReactionPill } from "../MessageCard";
 import { ReplyPreview } from "../ReplyPreview";
@@ -126,15 +127,9 @@ export function FloatingTextSlide({ rank, message, before, after }: TextSlideCon
                   </time>
                 </div>
               </div>
-              <a
-                className="story-jump-link"
-                href={message.jumpUrl}
-                target="_blank"
-                rel="noreferrer"
-                data-story-interactive="true"
-              >
+              <DiscordJumpLink className="story-jump-link" href={message.jumpUrl}>
                 Jump ↗
-              </a>
+              </DiscordJumpLink>
             </header>
           </div>
 

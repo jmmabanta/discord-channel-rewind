@@ -25,6 +25,7 @@ import {
   resolveCustomEmojiSrc,
   UnavailableMediaWarning,
 } from "./MessageCard";
+import { DiscordJumpLink } from "./DiscordJumpLink";
 import { DiscordText } from "./DiscordText";
 import { resolveVisibleMessageContext } from "./MessageContext";
 import { ReplyPreview } from "./ReplyPreview";
@@ -689,15 +690,9 @@ export function StorySlideView({
               </div>
             </div>
 
-            <a
-              className="story-jump-link"
-              href={message.jumpUrl}
-              target="_blank"
-              rel="noreferrer"
-              data-story-interactive="true"
-            >
+            <DiscordJumpLink className="story-jump-link" href={message.jumpUrl}>
               Jump ↗
-            </a>
+            </DiscordJumpLink>
           </div>
 
           {message.content.trim().length > 0 && (

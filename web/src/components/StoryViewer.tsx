@@ -29,6 +29,7 @@ import {
   isHorizontalDrag,
 } from "../story/swipeGesture";
 import { CategoryEndScreen } from "./CategoryEndScreen";
+import { DiscordJumpProvider } from "./DiscordJumpContext";
 import { StorySlideView } from "./StorySlideView";
 import { VolumeControl } from "./VolumeControl";
 
@@ -644,6 +645,10 @@ export function StoryViewer({
     dispatch({ type: "set-paused", paused: true });
   }, []);
 
+  const handlePauseForJump = useCallback(() => {
+    dispatch({ type: "set-paused", paused: true });
+  }, []);
+
   if (!activeCategory || !currentSlide) {
     return null;
   }
@@ -672,131 +677,133 @@ export function StoryViewer({
       onPointerCancel={handlePointerCancel}
       onClickCapture={handleClickCapture}
     >
-      {/* Top HUD */}
-      <header className="story-hud-top">
-        <div className="story-progress-bars" role="tablist" aria-label="Story slides">
-          {slides.map((slide, idx) => {
-            const fillPct =
-              playback.showEndScreen || idx < playback.slideIndex
-                ? 100
-                : idx === playback.slideIndex
-                  ? Math.round(playback.progress * 1000) / 10
-                  : 0;
+      <DiscordJumpProvider onJumpClick={handlePauseForJump}>
+        {/* Top HUD */}
+        <header className="story-hud-top">
+          <div className="story-progress-bars" role="tablist" aria-label="Story slides">
+            {slides.map((slide, idx) => {
+              const fillPct =
+                playback.showEndScreen || idx < playback.slideIndex
+                  ? 100
+                  : idx === playback.slideIndex
+                    ? Math.round(playback.progress * 1000) / 10
+                    : 0;
 
-            return (
-              <button
-                key={slide.id}
-                type="button"
-                className="story-progress-segment"
-                onClick={() => jumpToSlide(idx)}
-                aria-label={`Jump to slide ${idx + 1} of ${slides.length}`}
-                aria-current={
-                  idx === playback.slideIndex && !playback.showEndScreen ? "step" : undefined
-                }
-                data-story-interactive="true"
-              >
-                <span className="story-progress-fill" style={{ width: `${fillPct}%` }} />
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="story-header-bar">
-          <div className="story-header-left">
-            <span className="story-header-icon" aria-hidden="true">
-              {meta.icon}
-            </span>
-            <span className="story-header-title">{meta.shortTitle}</span>
-            {mode === "play-all" && <span className="story-mode-badge">Play All</span>}
-            <span className="story-header-step">{slideLabel}</span>
-            {isHolding && <span className="story-paused-pill">Paused</span>}
+              return (
+                <button
+                  key={slide.id}
+                  type="button"
+                  className="story-progress-segment"
+                  onClick={() => jumpToSlide(idx)}
+                  aria-label={`Jump to slide ${idx + 1} of ${slides.length}`}
+                  aria-current={
+                    idx === playback.slideIndex && !playback.showEndScreen ? "step" : undefined
+                  }
+                  data-story-interactive="true"
+                >
+                  <span className="story-progress-fill" style={{ width: `${fillPct}%` }} />
+                </button>
+              );
+            })}
           </div>
 
-          <div className="story-header-controls">
-            {!playback.showEndScreen && (
+          <div className="story-header-bar">
+            <div className="story-header-left">
+              <span className="story-header-icon" aria-hidden="true">
+                {meta.icon}
+              </span>
+              <span className="story-header-title">{meta.shortTitle}</span>
+              {mode === "play-all" && <span className="story-mode-badge">Play All</span>}
+              <span className="story-header-step">{slideLabel}</span>
+              {isHolding && <span className="story-paused-pill">Paused</span>}
+            </div>
+
+            <div className="story-header-controls">
+              {!playback.showEndScreen && (
+                <button
+                  type="button"
+                  className="story-hud-btn"
+                  onClick={handleTogglePause}
+                  aria-label={playback.isPaused ? "Resume slideshow" : "Pause slideshow"}
+                  title={playback.isPaused ? "Resume (Space)" : "Pause (Space)"}
+                  data-story-interactive="true"
+                >
+                  {playback.isPaused ? "▶" : "⏸"}
+                </button>
+              )}
+              {showVolumeControl && (
+                <VolumeControl
+                  effectiveVolume={effectiveVolume}
+                  onToggleMute={toggleMute}
+                  onVolumeChange={handleVolumeChange}
+                />
+              )}
               <button
                 type="button"
-                className="story-hud-btn"
-                onClick={handleTogglePause}
-                aria-label={playback.isPaused ? "Resume slideshow" : "Pause slideshow"}
-                title={playback.isPaused ? "Resume (Space)" : "Pause (Space)"}
+                className="story-hud-btn story-hud-close"
+                onClick={onClose}
+                aria-label="Close slideshow and return to categories"
+                title="Close (Esc)"
                 data-story-interactive="true"
               >
-                {playback.isPaused ? "▶" : "⏸"}
+                ✕
               </button>
-            )}
-            {showVolumeControl && (
-              <VolumeControl
-                effectiveVolume={effectiveVolume}
-                onToggleMute={toggleMute}
-                onVolumeChange={handleVolumeChange}
-              />
-            )}
-            <button
-              type="button"
-              className="story-hud-btn story-hud-close"
-              onClick={onClose}
-              aria-label="Close slideshow and return to categories"
-              title="Close (Esc)"
-              data-story-interactive="true"
-            >
-              ✕
-            </button>
+            </div>
           </div>
+        </header>
+
+        {/* Active Slide or End Screen */}
+        <div ref={trackRef} className="story-swipe-track">
+          {playback.showEndScreen ? (
+            <CategoryEndScreen
+              year={year}
+              category={activeCategory}
+              mode={mode}
+              nextCategory={nextCategory}
+              onReplay={handleReplay}
+              onNextCategory={nextCategory ? () => onSelectCategory(nextCategory.id) : undefined}
+              onBackToPicker={onClose}
+            />
+          ) : (
+            <StorySlideView
+              key={`${currentSlide.id}:${playback.slideVisitId}`}
+              slide={currentSlide}
+              isPaused={effectivelyPaused}
+              isMuted={isMuted}
+              volume={volume}
+              onAutoplayMutedFallback={handleAutoplayMutedFallback}
+              onVideoProgress={handleVideoProgress}
+              onVideoEnded={handleVideoEnded}
+              onVideoError={handleVideoError}
+              onAllMediaUnavailable={handleAllMediaUnavailable}
+              onVideoSelect={handleVideoSelect}
+              onTogglePause={handleTogglePause}
+              onExternalVideoPlay={handleExternalVideoPlay}
+            />
+          )}
         </div>
-      </header>
 
-      {/* Active Slide or End Screen */}
-      <div ref={trackRef} className="story-swipe-track">
-        {playback.showEndScreen ? (
-          <CategoryEndScreen
-            year={year}
-            category={activeCategory}
-            mode={mode}
-            nextCategory={nextCategory}
-            onReplay={handleReplay}
-            onNextCategory={nextCategory ? () => onSelectCategory(nextCategory.id) : undefined}
-            onBackToPicker={onClose}
-          />
-        ) : (
-          <StorySlideView
-            key={`${currentSlide.id}:${playback.slideVisitId}`}
-            slide={currentSlide}
-            isPaused={effectivelyPaused}
-            isMuted={isMuted}
-            volume={volume}
-            onAutoplayMutedFallback={handleAutoplayMutedFallback}
-            onVideoProgress={handleVideoProgress}
-            onVideoEnded={handleVideoEnded}
-            onVideoError={handleVideoError}
-            onAllMediaUnavailable={handleAllMediaUnavailable}
-            onVideoSelect={handleVideoSelect}
-            onTogglePause={handleTogglePause}
-            onExternalVideoPlay={handleExternalVideoPlay}
-          />
-        )}
-      </div>
-
-      <button
-        type="button"
-        className="story-edge-nav story-edge-prev"
-        onClick={() => animateToSlide("prev")}
-        aria-label="Previous slide"
-        data-story-interactive="true"
-      >
-        ‹
-      </button>
-      {!playback.showEndScreen && (
         <button
           type="button"
-          className="story-edge-nav story-edge-next"
-          onClick={() => animateToSlide("next")}
-          aria-label="Next slide"
+          className="story-edge-nav story-edge-prev"
+          onClick={() => animateToSlide("prev")}
+          aria-label="Previous slide"
           data-story-interactive="true"
         >
-          ›
+          ‹
         </button>
-      )}
+        {!playback.showEndScreen && (
+          <button
+            type="button"
+            className="story-edge-nav story-edge-next"
+            onClick={() => animateToSlide("next")}
+            aria-label="Next slide"
+            data-story-interactive="true"
+          >
+            ›
+          </button>
+        )}
+      </DiscordJumpProvider>
     </div>
   );
 }

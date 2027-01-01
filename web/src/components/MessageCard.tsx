@@ -9,6 +9,7 @@ import {
 } from "@rewind/core";
 import { getInitialBrokenMediaIndices, getPlayableVideoSrc } from "../story/storyEngine";
 import { resolveExternalVideoEmbed } from "../story/externalVideoEmbed";
+import { DiscordJumpLink } from "./DiscordJumpLink";
 import { DiscordText } from "./DiscordText";
 import { resolveVisibleMessageContext } from "./MessageContext";
 import { ReplyPreview } from "./ReplyPreview";
@@ -156,15 +157,9 @@ export function UnavailableMediaWarning({
         This link or embed could not be loaded and may no longer be accessible.
       </p>
       {jumpUrl && (
-        <a
-          className="external-video-link"
-          href={jumpUrl}
-          target="_blank"
-          rel="noreferrer"
-          data-story-interactive="true"
-        >
+        <DiscordJumpLink className="external-video-link" href={jumpUrl}>
           Open in Discord ↗
-        </a>
+        </DiscordJumpLink>
       )}
     </div>
   );
@@ -466,16 +461,13 @@ export function MessageCard({
             </time>
           </div>
         </div>
-        <a
+        <DiscordJumpLink
           className="message-jump-link"
           href={message.jumpUrl}
-          target="_blank"
-          rel="noreferrer"
           title="Open original message in Discord"
-          data-story-interactive="true"
         >
           Jump ↗
-        </a>
+        </DiscordJumpLink>
       </header>
 
       {message.content.trim().length > 0 && (
