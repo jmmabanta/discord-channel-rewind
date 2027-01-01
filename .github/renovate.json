@@ -1,0 +1,80 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests"
+  ],
+  "timezone": "UTC",
+  "schedule": ["before 10am on monday"],
+  "minimumReleaseAge": "3 days",
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 4,
+  "platformAutomerge": true,
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "labels": ["security"],
+    "schedule": ["at any time"],
+    "minimumReleaseAge": null,
+    "dependencyDashboardApproval": false,
+    "automerge": true
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 5am on monday"],
+    "automerge": true
+  },
+  "packageRules": [
+    {
+      "description": "Gate major updates behind Dependency Dashboard approval",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true,
+      "automerge": false
+    },
+    {
+      "description": "Group and auto-merge npm/pnpm patch updates",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "npm patch updates",
+      "automerge": true
+    },
+    {
+      "description": "Group npm/pnpm minor updates for manual review",
+      "matchManagers": ["npm"],
+      "matchUpdateTypes": ["minor"],
+      "groupName": "npm minor updates",
+      "automerge": false
+    },
+    {
+      "description": "Group and auto-merge GitHub Actions digest and patch updates",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["digest", "pinDigest", "patch"],
+      "groupName": "GitHub Actions digest & patch updates",
+      "automerge": true
+    },
+    {
+      "description": "Group GitHub Actions minor updates for manual review",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor"],
+      "groupName": "GitHub Actions minor updates",
+      "automerge": false
+    },
+    {
+      "description": "Group and auto-merge Docker & Devcontainer digest and patch updates",
+      "matchManagers": ["dockerfile", "devcontainer"],
+      "matchUpdateTypes": ["digest", "pinDigest", "patch"],
+      "groupName": "Docker & Devcontainer digest & patch updates",
+      "automerge": true
+    },
+    {
+      "description": "Group Docker & Devcontainer minor updates for manual review",
+      "matchManagers": ["dockerfile", "devcontainer"],
+      "matchUpdateTypes": ["minor"],
+      "groupName": "Docker & Devcontainer minor updates",
+      "automerge": false
+    }
+  ]
+}
