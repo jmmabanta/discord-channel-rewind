@@ -195,6 +195,67 @@ describe("slidePreloader", () => {
       });
     });
 
+    it("collects and deduplicates emote icon and highlight assets for emote-spotlight slides", () => {
+      const category: CategoryResult = {
+        id: "top-emotes",
+        title: "Top 5 Emotes",
+        description: "Top emotes",
+        kind: "emote-spotlight",
+        items: [
+          {
+            rank: 1,
+            emoteKey: "custom:9001",
+            emoji: ":shipit:",
+            emojiId: "9001",
+            localIconPath: "./media/emoji-shipit.png",
+            totalCount: 25,
+            messageCount: 2,
+            highlights: [
+              makeMessage({
+                id: "h1",
+                authorAvatarUrl: "./media/avatar-alice.png",
+                reactions: [
+                  {
+                    emoji: ":shipit:",
+                    emojiId: "9001",
+                    count: 15,
+                    localIconPath: "./media/emoji-shipit.png",
+                  },
+                ],
+                mediaType: "picture",
+                mediaItems: [
+                  {
+                    url: "https://cdn.example/pic.png",
+                    localPath: "./media/pic.png",
+                    contentType: "image/png",
+                  },
+                ],
+              }),
+              makeMessage({
+                id: "h2",
+                authorAvatarUrl: "./media/avatar-alice.png",
+                mediaType: "video",
+                mediaItems: [
+                  {
+                    url: "https://cdn.example/clip.mp4",
+                    localPath: "./media/clip.mp4",
+                    contentType: "video/mp4",
+                  },
+                ],
+              }),
+            ],
+          },
+        ],
+      };
+
+      const slides = buildCategorySlides(category);
+      const slide = slides[1] as StorySlide;
+      expect(collectSlideAssetUrls(slide)).toEqual({
+        images: ["./media/emoji-shipit.png", "./media/avatar-alice.png", "./media/pic.png"],
+        videos: ["./media/clip.mp4"],
+      });
+    });
+
     it("preloads external-video thumbnails as images and not as video streams", () => {
       const category: CategoryResult = {
         id: "top-videos",

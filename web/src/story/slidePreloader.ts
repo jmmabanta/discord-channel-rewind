@@ -101,6 +101,14 @@ export function collectSlideAssetUrls(slide: StorySlide): SlideAssetUrls {
     for (const highlight of slide.item.highlights) {
       addMessageAssets(highlight, images, videos);
     }
+  } else if (slide.kind === "emote-spotlight") {
+    const emoteIcon = slide.item.localIconPath?.trim();
+    if (emoteIcon) {
+      images.add(emoteIcon);
+    }
+    for (const highlight of slide.item.highlights) {
+      addMessageAssets(highlight, images, videos);
+    }
   }
 
   return {

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   classifyMediaItem,
+  getReactionEmoteKey,
+  type CustomEmojiAsset,
   type MediaItem,
   type MessageReaction,
   type RewindMessage,
@@ -9,6 +11,7 @@ import { getInitialBrokenMediaIndices, getPlayableVideoSrc } from "../story/stor
 import { resolveExternalVideoEmbed } from "../story/externalVideoEmbed";
 import { DiscordText } from "./DiscordText";
 import { ReplyPreview } from "./ReplyPreview";
+import { useSnapshotAssets } from "./SnapshotAssetsContext";
 import { SyncedExternalVideoPlayer } from "./SyncedExternalVideoPlayer";
 import { TwitterEmbedPlayer } from "./TwitterEmbedPlayer";
 
@@ -59,21 +62,53 @@ export function isLoopingGifvVideo(item: MediaItem, src: string): boolean {
   );
 }
 
+export function resolveCustomEmojiSrc(
+  emojiId: string | undefined,
+  animated: boolean | undefined,
+  localIconPath: string | undefined,
+  customEmojis?: Record<string, CustomEmojiAsset>,
+): string | undefined {
+  if (localIconPath) {
+    return localIconPath;
+  }
+  if (!emojiId) {
+    return undefined;
+  }
+  const asset = customEmojis?.[emojiId];
+  if (asset?.localPath) {
+    return asset.localPath;
+  }
+  if (asset?.url) {
+    return asset.url;
+  }
+  return `https://cdn.discordapp.com/emojis/${emojiId}.${animated ? "gif" : "webp"}?size=128`;
+}
+
 export function ReactionPill({
   reaction,
   className = "reaction-pill",
+  highlighted = false,
 }: {
   reaction: MessageReaction;
   className?: string;
+  highlighted?: boolean;
 }) {
+  const { customEmojis } = useSnapshotAssets();
   const [iconFailed, setIconFailed] = useState(false);
+  const iconSrc = resolveCustomEmojiSrc(
+    reaction.emojiId,
+    reaction.animated,
+    reaction.localIconPath,
+    customEmojis,
+  );
+  const fullClassName = highlighted ? `${className} reaction-pill-highlighted` : className;
 
   return (
-    <span className={className}>
-      {reaction.localIconPath && !iconFailed ? (
+    <span className={fullClassName} data-highlighted={highlighted ? "true" : undefined}>
+      {iconSrc && !iconFailed ? (
         <img
           className="reaction-emoji-img"
-          src={reaction.localIconPath}
+          src={iconSrc}
           alt={reaction.emoji}
           title={reaction.emoji}
           onError={() => setIconFailed(true)}
@@ -369,11 +404,13 @@ export function MessageCard({
   message,
   rank,
   compact = false,
+  highlightEmoteKey,
   onExternalVideoPlay,
 }: {
   message: RewindMessage;
   rank?: number;
   compact?: boolean;
+  highlightEmoteKey?: string;
   onExternalVideoPlay?: () => void;
 }) {
   const [failedMediaIndices, setFailedMediaIndices] = useState<Set<number>>(() =>
@@ -387,7 +424,13 @@ export function MessageCard({
       return next;
     });
   }, []);
-  const reactions = message.reactions ?? [];
+  const rawReactions = message.reactions ?? [];
+  const reactions = highlightEmoteKey
+    ? [
+        ...rawReactions.filter((r) => getReactionEmoteKey(r) === highlightEmoteKey),
+        ...rawReactions.filter((r) => getReactionEmoteKey(r) !== highlightEmoteKey),
+      ]
+    : rawReactions;
   const mediaCountAttr =
     message.mediaItems.length <= 1 ? "1" : message.mediaItems.length === 2 ? "2" : "many";
 
@@ -514,6 +557,10 @@ export function MessageCard({
               key={`${reaction.emojiId ?? reaction.emoji}`}
               reaction={reaction}
               className="reaction-pill"
+              highlighted={
+                highlightEmoteKey !== undefined &&
+                getReactionEmoteKey(reaction) === highlightEmoteKey
+              }
             />
           ))
         ) : message.reactionCount > 0 ? (

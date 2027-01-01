@@ -6,6 +6,7 @@ import {
   computeTextReadingDurationMs,
   computeVideoSequenceProgress,
   formatStoryHash,
+  getCategoryDisplayMeta,
   getFirstPlayableCategoryIndex,
   getInitialBrokenMediaIndices,
   getNextPlayableCategoryIndex,
@@ -93,6 +94,63 @@ describe("storyEngine", () => {
       .slice(1)
       .map((slide) => (slide.kind === "sender-spotlight" ? slide.item.rank : -1));
     expect(ranks).toEqual([2, 1]);
+  });
+
+  it("builds emote-spotlight slides in countdown order and maps top-emotes metadata", () => {
+    const category: CategoryResult = {
+      id: "top-emotes",
+      title: "Top 5 Emotes",
+      description: "Most-used reaction emotes",
+      kind: "emote-spotlight",
+      items: [
+        {
+          rank: 1,
+          emoteKey: "unicode:🔥",
+          emoji: "🔥",
+          totalCount: 50,
+          messageCount: 10,
+          highlights: [makeMessage({ id: "m1" })],
+        },
+        {
+          rank: 2,
+          emoteKey: "custom:9001",
+          emoji: ":shipit:",
+          emojiId: "9001",
+          animated: false,
+          totalCount: 30,
+          messageCount: 5,
+          highlights: [makeMessage({ id: "m2" })],
+        },
+      ],
+    };
+
+    const slides = buildCategorySlides(category);
+    expect(slides).toHaveLength(3);
+    expect(slides[0]?.kind).toBe("category-intro");
+    const ranks = slides
+      .slice(1)
+      .map((slide) => (slide.kind === "emote-spotlight" ? slide.item.rank : -1));
+    expect(ranks).toEqual([2, 1]);
+    expect(slides[1]?.durationMs).toBeGreaterThanOrEqual(6000);
+    expect(slides[1]?.durationMs).toBeLessThanOrEqual(10000);
+    expect(isVideoCategory(category)).toBe(false);
+
+    expect(getCategoryDisplayMeta(category)).toMatchObject({
+      shortTitle: "Top Emotes",
+      icon: "😄",
+      themeClass: "story-theme-emotes",
+    });
+    expect(
+      getCategoryDisplayMeta({
+        id: "bottom-senders",
+        title: "Bottom Senders",
+        description: "",
+        kind: "sender-spotlight",
+        items: [],
+      }),
+    ).toMatchObject({
+      themeClass: "story-theme-default",
+    });
   });
 
   it("handles empty categories with intro and empty-category slides", () => {

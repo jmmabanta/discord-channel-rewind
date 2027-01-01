@@ -400,7 +400,7 @@ body,
     radial-gradient(circle at 80% 80%, rgba(249, 115, 22, 0.25), transparent 55%), #1a140d;
 }
 
-.story-theme-bottom-senders {
+.story-theme-emotes {
   background:
     radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.35), transparent 55%),
     radial-gradient(circle at 80% 80%, rgba(20, 184, 166, 0.25), transparent 55%), #0c1916;
@@ -1206,6 +1206,39 @@ body,
   min-width: 260px;
 }
 
+.story-emote-hero {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.story-emote-hero-img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+
+.story-emote-hero-unicode {
+  font-size: 2.15rem;
+  line-height: 1;
+}
+
+.story-emote-hero-fallback {
+  padding: 0 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #e5e7eb;
+  text-align: center;
+  word-break: break-word;
+}
+
 /* ---------- End-of-Category Screen ---------- */
 
 .story-end-screen {
@@ -1555,6 +1588,17 @@ body,
   border-radius: 8px;
   padding: 0.18rem 0.5rem;
   font-size: 0.82rem;
+}
+
+.reaction-pill-highlighted {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.75);
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.25);
+}
+
+.reaction-pill-highlighted .reaction-count {
+  color: #ffffff;
+  font-weight: 700;
 }
 
 .reaction-emoji {

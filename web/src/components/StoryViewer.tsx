@@ -677,7 +677,9 @@ export function StoryViewer({
   const nextCategory = nextCatIdx >= 0 ? categories[nextCatIdx] : undefined;
 
   const slideLabel =
-    currentSlide.kind === "ranked-message" || currentSlide.kind === "sender-spotlight"
+    currentSlide.kind === "ranked-message" ||
+    currentSlide.kind === "sender-spotlight" ||
+    currentSlide.kind === "emote-spotlight"
       ? `#${currentSlide.item.rank} of ${currentSlide.totalItems}`
       : currentSlide.kind === "category-intro"
         ? "Intro"

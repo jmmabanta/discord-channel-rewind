@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { classifyMediaItem, type MediaItem, type RewindMessage } from "@rewind/core";
+import {
+  classifyMediaItem,
+  type EmoteSpotlightItem,
+  type MediaItem,
+  type RewindMessage,
+} from "@rewind/core";
 import {
   computeVideoSequenceProgress,
   getCategoryDisplayMeta,
@@ -18,10 +23,12 @@ import {
   isLoopingGifvVideo,
   MessageCard,
   ReactionPill,
+  resolveCustomEmojiSrc,
   UnavailableMediaWarning,
 } from "./MessageCard";
 import { DiscordText } from "./DiscordText";
 import { ReplyPreview } from "./ReplyPreview";
+import { useSnapshotAssets } from "./SnapshotAssetsContext";
 
 interface StorySlideViewProps {
   slide: StorySlide;
@@ -230,6 +237,45 @@ function findPrimaryPictureUrl(
   return undefined;
 }
 
+function EmoteHeroIcon({ item }: { item: EmoteSpotlightItem }) {
+  const { customEmojis } = useSnapshotAssets();
+  const [iconFailed, setIconFailed] = useState(false);
+  const iconSrc = resolveCustomEmojiSrc(
+    item.emojiId,
+    item.animated,
+    item.localIconPath,
+    customEmojis,
+  );
+
+  if (iconSrc && !iconFailed) {
+    return (
+      <span className="story-emote-hero">
+        <img
+          className="story-emote-hero-img"
+          src={iconSrc}
+          alt={item.emoji}
+          title={item.emoji}
+          onError={() => setIconFailed(true)}
+        />
+      </span>
+    );
+  }
+
+  if (item.emojiId) {
+    return (
+      <span className="story-emote-hero story-emote-hero-fallback" title={item.emoji}>
+        {item.emoji}
+      </span>
+    );
+  }
+
+  return (
+    <span className="story-emote-hero" role="img" aria-label={item.emoji}>
+      <span className="story-emote-hero-unicode">{item.emoji}</span>
+    </span>
+  );
+}
+
 export function StorySlideView({
   slide,
   isPaused,
@@ -318,6 +364,44 @@ export function StorySlideView({
                 key={msg.id}
                 message={msg}
                 compact
+                onExternalVideoPlay={onExternalVideoPlay}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (slide.kind === "emote-spotlight") {
+    const { item } = slide;
+    const messageSummary = `Used across ${item.messageCount.toLocaleString()} ${item.messageCount === 1 ? "message" : "messages"}`;
+    return (
+      <div className="story-slide story-slide-sender story-slide-emote">
+        <div className="story-sender-container story-emote-container" data-story-interactive="true">
+          <header className="story-sender-header story-emote-header">
+            <div className="story-sender-identity">
+              <span className={getRankClass(item.rank)}>#{item.rank}</span>
+              <EmoteHeroIcon item={item} />
+              <div>
+                <h2 className="story-sender-name">{item.emojiId ? item.emoji : messageSummary}</h2>
+                <p className="story-sender-sub">
+                  {item.emojiId ? messageSummary : "Top messages with this reaction"}
+                </p>
+              </div>
+            </div>
+            <span className="spotlight-count-badge">
+              {item.totalCount.toLocaleString()} {item.totalCount === 1 ? "reaction" : "reactions"}
+            </span>
+          </header>
+
+          <div className="story-sender-highlights">
+            {item.highlights.map((msg) => (
+              <MessageCard
+                key={msg.id}
+                message={msg}
+                compact
+                highlightEmoteKey={item.emoteKey}
                 onExternalVideoPlay={onExternalVideoPlay}
               />
             ))}

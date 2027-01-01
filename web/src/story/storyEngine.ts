@@ -1,6 +1,7 @@
 import {
   classifyMediaItem,
   type CategoryResult,
+  type EmoteSpotlightItem,
   type MediaItem,
   type RankedMessageItem,
   type RewindMessage,
@@ -29,6 +30,14 @@ export type StorySlide =
       id: string;
       category: CategoryResult;
       item: SenderSpotlightItem;
+      totalItems: number;
+      durationMs: number;
+    }
+  | {
+      kind: "emote-spotlight";
+      id: string;
+      category: CategoryResult;
+      item: EmoteSpotlightItem;
       totalItems: number;
       durationMs: number;
     }
@@ -303,13 +312,31 @@ export function buildCategorySlides(category: CategoryResult): StorySlide[] {
     return [introSlide, ...itemSlides];
   }
 
+  if (category.kind === "sender-spotlight") {
+    const totalItems = category.items.length;
+    const reversed = [...category.items].reverse();
+    const senderSlides: StorySlide[] = reversed.map((item) => {
+      const combinedText = item.highlights.map(getMessageReadingText).join(" ");
+      return {
+        kind: "sender-spotlight",
+        id: `${category.id}:sender:${item.authorId}`,
+        category,
+        item,
+        totalItems,
+        durationMs: computeTextReadingDurationMs(combinedText, 6000, 10000),
+      };
+    });
+
+    return [introSlide, ...senderSlides];
+  }
+
   const totalItems = category.items.length;
   const reversed = [...category.items].reverse();
-  const senderSlides: StorySlide[] = reversed.map((item) => {
+  const emoteSlides: StorySlide[] = reversed.map((item) => {
     const combinedText = item.highlights.map(getMessageReadingText).join(" ");
     return {
-      kind: "sender-spotlight",
-      id: `${category.id}:sender:${item.authorId}`,
+      kind: "emote-spotlight",
+      id: `${category.id}:emote:${item.emoteKey}`,
       category,
       item,
       totalItems,
@@ -317,7 +344,7 @@ export function buildCategorySlides(category: CategoryResult): StorySlide[] {
     };
   });
 
-  return [introSlide, ...senderSlides];
+  return [introSlide, ...emoteSlides];
 }
 
 export function getFirstPlayableCategoryIndex(categories: readonly CategoryResult[]): number {
@@ -435,11 +462,11 @@ export function getCategoryDisplayMeta(category: CategoryResult): CategoryDispla
         themeClass: "story-theme-top-senders",
         previewImageUrl,
       };
-    case "bottom-senders":
+    case "top-emotes":
       return {
-        shortTitle: "Bottom Senders",
-        icon: "🌱",
-        themeClass: "story-theme-bottom-senders",
+        shortTitle: "Top Emotes",
+        icon: "😄",
+        themeClass: "story-theme-emotes",
         previewImageUrl,
       };
     default:
