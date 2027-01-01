@@ -81,6 +81,7 @@ Minimum fields to fill in:
    ```
 
    Optional parameters:
+   - `channel`: Target text channel to summarize (defaults to the current channel)
    - `year`: Target calendar year (defaults to `REWIND_YEAR`)
    - `refresh`: Set `true` to re-scan the full year and update older reaction counts (default `false` uses your local cache + incremental top-up)
    - `include_threads`: Override `INCLUDE_THREADS`

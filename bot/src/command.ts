@@ -1,11 +1,20 @@
-import { SlashCommandBuilder } from "discord.js";
+import { ChannelType, SlashCommandBuilder } from "discord.js";
 
 export * from "./config.js";
 
 export function buildGenerateRewindCommand() {
   return new SlashCommandBuilder()
     .setName("generate-rewind")
-    .setDescription("Generate an unlisted Channel Rewind link for this channel")
+    .setDescription(
+      "Generate an unlisted Channel Rewind link for a channel (defaults to this channel)",
+    )
+    .addChannelOption((opt) =>
+      opt
+        .setName("channel")
+        .setDescription("Target text channel to summarize (defaults to this channel)")
+        .addChannelTypes(ChannelType.GuildText)
+        .setRequired(false),
+    )
     .addIntegerOption((opt) =>
       opt
         .setName("year")

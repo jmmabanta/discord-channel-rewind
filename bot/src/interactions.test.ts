@@ -151,4 +151,276 @@ describe("handleDiscordInteraction", () => {
       body: { type: 5, data: { flags: 64 } },
     });
   });
+
+  it("targets a resolved GuildText channel when channel option is provided", async () => {
+    const acquireLock = vi.fn().mockResolvedValue(true);
+    const triggerJob = vi.fn().mockResolvedValue(undefined);
+    const viewAndHistory = String((1n << 10n) | (1n << 16n));
+
+    const res = await handleDiscordInteraction(
+      {
+        type: 2,
+        application_id: "app-1",
+        token: "tok-1",
+        guild_id: "guild-1",
+        channel_id: "ch-bots",
+        member: { permissions: "0", roles: [] },
+        data: {
+          name: "generate-rewind",
+          options: [{ name: "channel", type: 7, value: "ch-general" }],
+          resolved: {
+            channels: {
+              "ch-general": {
+                id: "ch-general",
+                name: "general",
+                type: 0,
+                permissions: viewAndHistory,
+              },
+            },
+          },
+        },
+      },
+      {
+        config: baseConfig,
+        acquireLock,
+        releaseLock: vi.fn(),
+        triggerJob,
+      },
+    );
+
+    expect(acquireLock).toHaveBeenCalledWith("ch-general");
+    expect(triggerJob).toHaveBeenCalledWith({
+      applicationId: "app-1",
+      interactionToken: "tok-1",
+      channelId: "ch-general",
+      channelName: "general",
+      guildId: "guild-1",
+      year: 2026,
+      refresh: false,
+      includeThreads: true,
+      isPrivate: false,
+    });
+    expect(res).toEqual({ status: 200, body: { type: 5, data: {} } });
+  });
+
+  it("rejects target channel when user lacks ViewChannel or ReadMessageHistory", async () => {
+    const triggerJob = vi.fn();
+    const viewOnly = String(1n << 10n);
+
+    const res = await handleDiscordInteraction(
+      {
+        type: 2,
+        application_id: "app-1",
+        token: "tok-1",
+        guild_id: "guild-1",
+        channel_id: "ch-bots",
+        member: { permissions: "0", roles: [] },
+        data: {
+          name: "generate-rewind",
+          options: [{ name: "channel", type: 7, value: "ch-secret" }],
+          resolved: {
+            channels: {
+              "ch-secret": {
+                id: "ch-secret",
+                name: "secret",
+                type: 0,
+                permissions: viewOnly,
+              },
+            },
+          },
+        },
+      },
+      {
+        config: baseConfig,
+        acquireLock: vi.fn(),
+        releaseLock: vi.fn(),
+        triggerJob,
+      },
+    );
+
+    expect(triggerJob).not.toHaveBeenCalled();
+    expect(res.body.type).toBe(4);
+    expect((res.body.data as { content?: string; flags?: number }).flags).toBe(64);
+    expect((res.body.data as { content?: string }).content).toContain("#secret");
+  });
+
+  it("rejects non-GuildText resolved channel types", async () => {
+    const triggerJob = vi.fn();
+    const viewAndHistory = String((1n << 10n) | (1n << 16n));
+
+    const res = await handleDiscordInteraction(
+      {
+        type: 2,
+        application_id: "app-1",
+        token: "tok-1",
+        guild_id: "guild-1",
+        channel_id: "ch-bots",
+        member: { permissions: "0", roles: [] },
+        data: {
+          name: "generate-rewind",
+          options: [{ name: "channel", type: 7, value: "ch-news" }],
+          resolved: {
+            channels: {
+              "ch-news": {
+                id: "ch-news",
+                name: "announcements",
+                type: 5,
+                permissions: viewAndHistory,
+              },
+            },
+          },
+        },
+      },
+      {
+        config: baseConfig,
+        acquireLock: vi.fn(),
+        releaseLock: vi.fn(),
+        triggerJob,
+      },
+    );
+
+    expect(triggerJob).not.toHaveBeenCalled();
+    expect(res.body.type).toBe(4);
+    expect((res.body.data as { flags?: number }).flags).toBe(64);
+  });
+
+  it("rejects channel option when missing from resolved channels", async () => {
+    const triggerJob = vi.fn();
+
+    const res = await handleDiscordInteraction(
+      {
+        type: 2,
+        application_id: "app-1",
+        token: "tok-1",
+        guild_id: "guild-1",
+        channel_id: "ch-bots",
+        member: { permissions: "0", roles: [] },
+        data: {
+          name: "generate-rewind",
+          options: [{ name: "channel", type: 7, value: "ch-missing" }],
+        },
+      },
+      {
+        config: baseConfig,
+        acquireLock: vi.fn(),
+        releaseLock: vi.fn(),
+        triggerJob,
+      },
+    );
+
+    expect(triggerJob).not.toHaveBeenCalled();
+    expect(res.body.type).toBe(4);
+    expect((res.body.data as { flags?: number }).flags).toBe(64);
+  });
+
+  it("enforces adminOnly ManageChannels check on the target channel", async () => {
+    const manageChannels = String(1n << 4n);
+    const viewAndHistory = String((1n << 10n) | (1n << 16n));
+    const viewHistoryAndManage = String((1n << 4n) | (1n << 10n) | (1n << 16n));
+
+    const deniedTrigger = vi.fn();
+    const denied = await handleDiscordInteraction(
+      {
+        type: 2,
+        application_id: "app-1",
+        token: "tok-1",
+        guild_id: "guild-1",
+        channel_id: "ch-bots",
+        member: { permissions: manageChannels, roles: [] },
+        data: {
+          name: "generate-rewind",
+          options: [{ name: "channel", type: 7, value: "ch-general" }],
+          resolved: {
+            channels: {
+              "ch-general": {
+                id: "ch-general",
+                name: "general",
+                type: 0,
+                permissions: viewAndHistory,
+              },
+            },
+          },
+        },
+      },
+      {
+        config: { ...baseConfig, adminOnly: true },
+        acquireLock: vi.fn(),
+        releaseLock: vi.fn(),
+        triggerJob: deniedTrigger,
+      },
+    );
+    expect(deniedTrigger).not.toHaveBeenCalled();
+    expect(denied.body.type).toBe(4);
+
+    const allowedTrigger = vi.fn().mockResolvedValue(undefined);
+    const allowed = await handleDiscordInteraction(
+      {
+        type: 2,
+        application_id: "app-1",
+        token: "tok-1",
+        guild_id: "guild-1",
+        channel_id: "ch-bots",
+        member: { permissions: "0", roles: [] },
+        data: {
+          name: "generate-rewind",
+          options: [{ name: "channel", type: 7, value: "ch-general" }],
+          resolved: {
+            channels: {
+              "ch-general": {
+                id: "ch-general",
+                name: "general",
+                type: 0,
+                permissions: viewHistoryAndManage,
+              },
+            },
+          },
+        },
+      },
+      {
+        config: { ...baseConfig, adminOnly: true },
+        acquireLock: vi.fn().mockResolvedValue(true),
+        releaseLock: vi.fn(),
+        triggerJob: allowedTrigger,
+      },
+    );
+    expect(allowedTrigger).toHaveBeenCalledTimes(1);
+    expect(allowed.body.type).toBe(5);
+  });
+
+  it("includes target channel name in lock-contention message", async () => {
+    const viewAndHistory = String((1n << 10n) | (1n << 16n));
+    const res = await handleDiscordInteraction(
+      {
+        type: 2,
+        application_id: "app-1",
+        token: "tok-1",
+        guild_id: "guild-1",
+        channel_id: "ch-bots",
+        member: { permissions: "0", roles: [] },
+        data: {
+          name: "generate-rewind",
+          options: [{ name: "channel", type: 7, value: "ch-general" }],
+          resolved: {
+            channels: {
+              "ch-general": {
+                id: "ch-general",
+                name: "general",
+                type: 0,
+                permissions: viewAndHistory,
+              },
+            },
+          },
+        },
+      },
+      {
+        config: baseConfig,
+        acquireLock: vi.fn().mockResolvedValue(false),
+        releaseLock: vi.fn(),
+        triggerJob: vi.fn(),
+      },
+    );
+
+    expect(res.body.type).toBe(4);
+    expect((res.body.data as { content?: string }).content).toContain("**#general**");
+  });
 });

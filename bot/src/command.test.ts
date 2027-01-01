@@ -7,11 +7,18 @@ import {
 } from "./command.js";
 
 describe("bot command helpers", () => {
-  it("defines /generate-rewind with year, refresh, include_threads, and private options", () => {
+  it("defines /generate-rewind with channel, year, refresh, include_threads, and private options", () => {
     const json = buildGenerateRewindCommand().toJSON();
     expect(json.name).toBe("generate-rewind");
     const optionNames = (json.options ?? []).map((o) => o.name);
-    expect(optionNames).toEqual(["year", "refresh", "include_threads", "private"]);
+    expect(optionNames).toEqual(["channel", "year", "refresh", "include_threads", "private"]);
+
+    const channelOption = json.options?.[0] as
+      { name: string; type: number; required?: boolean; channel_types?: number[] } | undefined;
+    expect(channelOption?.name).toBe("channel");
+    expect(channelOption?.type).toBe(7);
+    expect(channelOption?.required).toBe(false);
+    expect(channelOption?.channel_types).toEqual([0]);
   });
 
   it("enforces open, admin-only, and allowed-role authorization modes", () => {

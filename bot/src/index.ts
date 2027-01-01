@@ -1,5 +1,6 @@
 import { loadRootEnv, runChannelCollection } from "@rewind/collector";
 import {
+  ChannelType,
   Client,
   EmbedBuilder,
   Events,
@@ -9,6 +10,7 @@ import {
   REST,
   Routes,
   type ChatInputCommandInteraction,
+  type GuildMember,
   type GuildMemberRoleManager,
 } from "discord.js";
 import {
@@ -64,11 +66,65 @@ async function handleGenerateRewind(
     return;
   }
 
-  const perms = interaction.memberPermissions;
+  const selectedChannel = interaction.options.getChannel("channel");
+  let channelId = interaction.channelId;
+  let channelName =
+    "name" in interaction.channel && typeof interaction.channel.name === "string"
+      ? interaction.channel.name
+      : channelId;
+  let effectivePerms: typeof interaction.memberPermissions | null = interaction.memberPermissions;
+
+  if (selectedChannel) {
+    if (selectedChannel.type !== ChannelType.GuildText) {
+      await interaction.reply({
+        content: "Please select a standard server text channel.",
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    const resolvedChannel =
+      interaction.guild?.channels.cache.get(selectedChannel.id) ??
+      (await interaction.guild?.channels.fetch(selectedChannel.id).catch(() => null));
+    if (
+      !resolvedChannel ||
+      resolvedChannel.type !== ChannelType.GuildText ||
+      resolvedChannel.guildId !== interaction.guildId
+    ) {
+      await interaction.reply({
+        content: "Could not access the selected channel in this server.",
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    const targetPerms =
+      "guild" in interaction.member
+        ? resolvedChannel.permissionsFor(interaction.member as GuildMember)
+        : resolvedChannel.permissionsFor(interaction.user.id);
+    const canViewTarget =
+      Boolean(targetPerms?.has(PermissionFlagsBits.Administrator)) ||
+      (Boolean(targetPerms?.has(PermissionFlagsBits.ViewChannel)) &&
+        Boolean(targetPerms?.has(PermissionFlagsBits.ReadMessageHistory)));
+    if (!canViewTarget) {
+      await interaction.reply({
+        content: `You do not have permission to view message history in **#${resolvedChannel.name}**.`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
+
+    channelId = resolvedChannel.id;
+    channelName = resolvedChannel.name;
+    effectivePerms = targetPerms;
+  }
+
   const auth = canInvokeGenerateRewind(
     {
-      isAdmin: Boolean(perms?.has(PermissionFlagsBits.Administrator)),
-      hasManageChannel: Boolean(perms?.has(PermissionFlagsBits.ManageChannels)),
+      isAdmin:
+        Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) ||
+        Boolean(effectivePerms?.has(PermissionFlagsBits.Administrator)),
+      hasManageChannel: Boolean(effectivePerms?.has(PermissionFlagsBits.ManageChannels)),
       roleIds: extractRoleIds(interaction),
     },
     config,
@@ -80,12 +136,6 @@ async function handleGenerateRewind(
     });
     return;
   }
-
-  const channelId = interaction.channelId;
-  const channelName =
-    "name" in interaction.channel && typeof interaction.channel.name === "string"
-      ? interaction.channel.name
-      : channelId;
 
   if (!runLock.tryAcquire(channelId)) {
     await interaction.reply({

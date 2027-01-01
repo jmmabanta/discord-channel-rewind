@@ -32,6 +32,7 @@ async function main(): Promise<void> {
   const applicationId = process.env.JOB_APPLICATION_ID?.trim() ?? "";
   const interactionToken = process.env.JOB_INTERACTION_TOKEN?.trim() ?? "";
   const channelId = process.env.JOB_CHANNEL_ID?.trim() ?? "";
+  const channelName = process.env.JOB_CHANNEL_NAME?.trim() || channelId;
   const year = Number.parseInt(process.env.JOB_YEAR ?? String(config.rewindYear), 10);
   const refresh = (process.env.JOB_REFRESH ?? "false").toLowerCase() === "true";
   const includeThreads =
@@ -81,7 +82,7 @@ async function main(): Promise<void> {
         }
         lastUpdateMs = now;
         void patchOriginalInteractionResponse(applicationId, interactionToken, {
-          content: formatProgressMessage(channelId, year, progress),
+          content: formatProgressMessage(channelName, year, progress),
         });
       },
     });
@@ -135,8 +136,9 @@ async function main(): Promise<void> {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error during collection.";
     console.error(`[job] /generate-rewind failed for channel ${channelId}:`, err);
+    const channelLabel = process.env.JOB_CHANNEL_NAME?.trim() ? ` for **#${channelName}**` : "";
     await patchOriginalInteractionResponse(applicationId, interactionToken, {
-      content: `Could not generate Rewind: ${message}`,
+      content: `Could not generate Rewind${channelLabel}: ${message}`,
       embeds: [],
     }).catch(() => {});
     process.exitCode = 1;

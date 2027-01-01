@@ -115,6 +115,7 @@ function main(): void {
               JOB_APPLICATION_ID: params.applicationId,
               JOB_INTERACTION_TOKEN: params.interactionToken,
               JOB_CHANNEL_ID: params.channelId,
+              ...(params.channelName ? { JOB_CHANNEL_NAME: params.channelName } : {}),
               JOB_GUILD_ID: params.guildId,
               JOB_YEAR: String(params.year),
               JOB_REFRESH: String(params.refresh),

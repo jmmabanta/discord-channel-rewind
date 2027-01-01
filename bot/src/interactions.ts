@@ -4,6 +4,9 @@ import { canInvokeGenerateRewind, type BotConfig } from "./config.js";
 const ED25519_SPKI_PREFIX = Buffer.from("302a300506032b6570032100", "hex");
 const ADMIN_BIT = 1n << 3n;
 const MANAGE_CHANNELS_BIT = 1n << 4n;
+const VIEW_CHANNEL_BIT = 1n << 10n;
+const READ_MESSAGE_HISTORY_BIT = 1n << 16n;
+const GUILD_TEXT_CHANNEL_TYPE = 0;
 const EPHEMERAL_FLAG = 64;
 
 export function verifyDiscordSignature(
@@ -42,6 +45,13 @@ export interface DiscordCommandOption {
   value?: string | number | boolean;
 }
 
+export interface DiscordResolvedChannel {
+  id: string;
+  name?: string;
+  type?: number;
+  permissions?: string;
+}
+
 export interface DiscordInteractionPayload {
   type: number;
   id?: string;
@@ -49,6 +59,11 @@ export interface DiscordInteractionPayload {
   token?: string;
   guild_id?: string;
   channel_id?: string;
+  channel?: {
+    id?: string;
+    name?: string;
+    type?: number;
+  };
   member?: {
     permissions?: string;
     roles?: string[];
@@ -56,6 +71,9 @@ export interface DiscordInteractionPayload {
   data?: {
     name?: string;
     options?: DiscordCommandOption[];
+    resolved?: {
+      channels?: Record<string, DiscordResolvedChannel>;
+    };
   };
 }
 
@@ -63,6 +81,7 @@ export interface JobDispatchParams {
   applicationId: string;
   interactionToken: string;
   channelId: string;
+  channelName?: string;
   guildId: string;
   year: number;
   refresh: boolean;
@@ -101,6 +120,15 @@ function readOption<T extends string | number | boolean>(
   return found?.value as T | undefined;
 }
 
+function parsePermissionBits(raw?: string): bigint {
+  if (!raw) return 0n;
+  try {
+    return BigInt(raw);
+  } catch {
+    return 0n;
+  }
+}
+
 export async function handleDiscordInteraction(
   payload: DiscordInteractionPayload,
   deps: InteractionHandlerDeps,
@@ -123,19 +151,44 @@ export async function handleDiscordInteraction(
     return ephemeralMessage("Please run `/generate-rewind` inside a server text channel.");
   }
 
-  let permBits = 0n;
-  if (payload.member?.permissions) {
-    try {
-      permBits = BigInt(payload.member.permissions);
-    } catch {
-      permBits = 0n;
+  const memberPermBits = parsePermissionBits(payload.member?.permissions);
+  const channelOptionId = readOption<string>(payload.data.options, "channel");
+
+  let targetChannelId = payload.channel_id;
+  let targetChannelName = payload.channel?.name;
+  let effectivePermBits = memberPermBits;
+
+  if (channelOptionId) {
+    const resolvedChannel = payload.data.resolved?.channels?.[channelOptionId];
+    if (!resolvedChannel) {
+      return ephemeralMessage(
+        "Could not resolve the selected channel. Please pick a text channel from this server.",
+      );
     }
+    if (resolvedChannel.type !== GUILD_TEXT_CHANNEL_TYPE) {
+      return ephemeralMessage("Please select a standard server text channel.");
+    }
+
+    const targetPermBits = parsePermissionBits(resolvedChannel.permissions);
+    const isTargetAdmin = (targetPermBits & ADMIN_BIT) !== 0n;
+    const canViewTarget =
+      isTargetAdmin ||
+      ((targetPermBits & VIEW_CHANNEL_BIT) !== 0n &&
+        (targetPermBits & READ_MESSAGE_HISTORY_BIT) !== 0n);
+    if (!canViewTarget) {
+      const label = resolvedChannel.name ? `**#${resolvedChannel.name}**` : "that channel";
+      return ephemeralMessage(`You do not have permission to view message history in ${label}.`);
+    }
+
+    targetChannelId = resolvedChannel.id;
+    targetChannelName = resolvedChannel.name;
+    effectivePermBits = targetPermBits;
   }
 
   const auth = canInvokeGenerateRewind(
     {
-      isAdmin: (permBits & ADMIN_BIT) !== 0n,
-      hasManageChannel: (permBits & MANAGE_CHANNELS_BIT) !== 0n,
+      isAdmin: (memberPermBits & ADMIN_BIT) !== 0n || (effectivePermBits & ADMIN_BIT) !== 0n,
+      hasManageChannel: (effectivePermBits & MANAGE_CHANNELS_BIT) !== 0n,
       roleIds: payload.member?.roles ?? [],
     },
     deps.config,
@@ -155,10 +208,11 @@ export async function handleDiscordInteraction(
   const isPrivate =
     readOption<boolean>(payload.data.options, "private") ?? deps.config.defaultEphemeral;
 
-  const acquired = await deps.acquireLock(payload.channel_id);
+  const acquired = await deps.acquireLock(targetChannelId);
   if (!acquired) {
+    const channelLabel = targetChannelName ? `**#${targetChannelName}**` : "this channel";
     return ephemeralMessage(
-      "A Rewind generation is already running for this channel. Please wait for it to finish.",
+      `A Rewind generation is already running for ${channelLabel}. Please wait for it to finish.`,
     );
   }
 
@@ -166,7 +220,8 @@ export async function handleDiscordInteraction(
     await deps.triggerJob({
       applicationId: payload.application_id,
       interactionToken: payload.token,
-      channelId: payload.channel_id,
+      channelId: targetChannelId,
+      ...(targetChannelName ? { channelName: targetChannelName } : {}),
       guildId: payload.guild_id,
       year,
       refresh,
@@ -174,7 +229,7 @@ export async function handleDiscordInteraction(
       isPrivate,
     });
   } catch (err) {
-    await deps.releaseLock(payload.channel_id).catch(() => {});
+    await deps.releaseLock(targetChannelId).catch(() => {});
     const message = err instanceof Error ? err.message : "Failed to start collection job.";
     return ephemeralMessage(`Could not start Rewind generation: ${message}`);
   }
