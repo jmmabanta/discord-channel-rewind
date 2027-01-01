@@ -134,11 +134,11 @@ gcloud run jobs deploy "$JOB_NAME" \
   --set-env-vars="GCS_CACHE_BUCKET=${CACHE_BUCKET},GCS_PUBLIC_BUCKET=${PUBLIC_BUCKET},PUBLIC_BASE_URL=${PUBLIC_BASE_URL},REWIND_YEAR=${REWIND_YEAR},REWIND_TIMEZONE=${REWIND_TIMEZONE},INCLUDE_THREADS=${INCLUDE_THREADS}" \
   --set-secrets="DISCORD_BOT_TOKEN=DISCORD_BOT_TOKEN:latest"
 
-echo "==> Granting Service Account permission to trigger ${JOB_NAME}..."
+echo "==> Granting Service Account permission to trigger ${JOB_NAME} with env overrides..."
 gcloud run jobs add-iam-policy-binding "$JOB_NAME" \
   --region="$REGION" \
   --member="serviceAccount:${SA_EMAIL}" \
-  --role="roles/run.invoker" >/dev/null
+  --role="roles/run.developer" >/dev/null
 
 echo "==> Deploying Cloud Run HTTP Interactions Service (${SERVICE_NAME})..."
 gcloud run deploy "$SERVICE_NAME" \
