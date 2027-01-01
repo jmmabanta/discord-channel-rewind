@@ -87,6 +87,18 @@ export interface SenderSpotlightItem {
   highlights: RewindMessage[];
 }
 
+export interface EmoteSpotlightItem {
+  rank: number;
+  emoteKey: string;
+  emoji: string;
+  emojiId?: string;
+  animated?: boolean;
+  localIconPath?: string;
+  totalCount: number;
+  messageCount: number;
+  highlights: RewindMessage[];
+}
+
 export type CategoryResult =
   | {
       id: string;
@@ -101,6 +113,13 @@ export type CategoryResult =
       description: string;
       kind: "sender-spotlight";
       items: SenderSpotlightItem[];
+    }
+  | {
+      id: string;
+      title: string;
+      description: string;
+      kind: "emote-spotlight";
+      items: EmoteSpotlightItem[];
     };
 
 export interface CategoryContext {

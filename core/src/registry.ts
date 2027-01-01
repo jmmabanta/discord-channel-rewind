@@ -2,8 +2,10 @@ import type {
   CategoryContext,
   CategoryDefinition,
   CategoryResult,
+  EmoteSpotlightItem,
   MediaItem,
   MediaType,
+  MessageReaction,
   RewindMessage,
   RewindSnapshot,
   SenderSpotlightItem,
@@ -187,11 +189,17 @@ function buildTopMediaCategory(
   };
 }
 
+/**
+ * Stable grouping key for a reaction emote (custom emojis grouped by ID, Unicode by glyph).
+ */
+export function getReactionEmoteKey(reaction: Pick<MessageReaction, "emoji" | "emojiId">): string {
+  return reaction.emojiId ? `custom:${reaction.emojiId}` : `unicode:${reaction.emoji}`;
+}
+
 function buildSenderSpotlightCategory(
   id: string,
   title: string,
   description: string,
-  order: "most" | "least",
   senderLimit = 3,
   highlightsPerSender = 5,
 ): CategoryDefinition {
@@ -226,8 +234,7 @@ function buildSenderSpotlightCategory(
           };
         })
         .sort((a, b) => {
-          const countDiff =
-            order === "most" ? b.messageCount - a.messageCount : a.messageCount - b.messageCount;
+          const countDiff = b.messageCount - a.messageCount;
           if (countDiff !== 0) {
             return countDiff;
           }
@@ -249,6 +256,134 @@ function buildSenderSpotlightCategory(
         title,
         description,
         kind: "sender-spotlight",
+        items,
+      };
+    },
+  };
+}
+
+function buildTopEmotesCategory(
+  id: string,
+  title: string,
+  description: string,
+  emoteLimit = 5,
+  highlightsPerEmote = 5,
+): CategoryDefinition {
+  return {
+    id,
+    title,
+    description,
+    compute(messages) {
+      interface EmoteAggregate {
+        emoteKey: string;
+        emoji: string;
+        emojiId?: string;
+        animated: boolean;
+        localIconPath?: string;
+        totalCount: number;
+        oldestTimestamp: number;
+        latestTimestamp: number;
+        messageCounts: Map<string, { message: RewindMessage; emoteCount: number }>;
+      }
+
+      const byEmote = new Map<string, EmoteAggregate>();
+
+      for (const message of messages) {
+        const parsedTs = Date.parse(message.timestamp);
+        const ts = Number.isFinite(parsedTs) ? parsedTs : Number.MAX_SAFE_INTEGER;
+
+        for (const reaction of message.reactions ?? []) {
+          if (!reaction.emoji || reaction.count <= 0) {
+            continue;
+          }
+
+          const emoteKey = getReactionEmoteKey(reaction);
+          let entry = byEmote.get(emoteKey);
+          if (!entry) {
+            entry = {
+              emoteKey,
+              emoji: reaction.emoji,
+              emojiId: reaction.emojiId,
+              animated: Boolean(reaction.animated),
+              localIconPath: reaction.localIconPath,
+              totalCount: 0,
+              oldestTimestamp: ts,
+              latestTimestamp: ts,
+              messageCounts: new Map(),
+            };
+            byEmote.set(emoteKey, entry);
+          }
+
+          entry.totalCount += reaction.count;
+          if (ts < entry.oldestTimestamp) {
+            entry.oldestTimestamp = ts;
+          }
+          if (ts >= entry.latestTimestamp) {
+            entry.latestTimestamp = ts;
+            entry.emoji = reaction.emoji;
+          }
+          if (reaction.animated) {
+            entry.animated = true;
+          }
+          if (!entry.localIconPath && reaction.localIconPath) {
+            entry.localIconPath = reaction.localIconPath;
+          }
+
+          const existingMsg = entry.messageCounts.get(message.id);
+          if (existingMsg) {
+            existingMsg.emoteCount += reaction.count;
+          } else {
+            entry.messageCounts.set(message.id, {
+              message,
+              emoteCount: reaction.count,
+            });
+          }
+        }
+      }
+
+      const topEmotes = Array.from(byEmote.values())
+        .sort((a, b) => {
+          if (b.totalCount !== a.totalCount) {
+            return b.totalCount - a.totalCount;
+          }
+          if (b.messageCounts.size !== a.messageCounts.size) {
+            return b.messageCounts.size - a.messageCounts.size;
+          }
+          if (a.oldestTimestamp !== b.oldestTimestamp) {
+            return a.oldestTimestamp - b.oldestTimestamp;
+          }
+          return a.emoteKey.localeCompare(b.emoteKey);
+        })
+        .slice(0, emoteLimit);
+
+      const items: EmoteSpotlightItem[] = topEmotes.map((entry, idx) => {
+        const highlights = Array.from(entry.messageCounts.values())
+          .sort((a, b) => {
+            if (b.emoteCount !== a.emoteCount) {
+              return b.emoteCount - a.emoteCount;
+            }
+            return compareByReactionsThenOldest(a.message, b.message);
+          })
+          .slice(0, highlightsPerEmote)
+          .map((item) => item.message);
+
+        return {
+          rank: idx + 1,
+          emoteKey: entry.emoteKey,
+          emoji: entry.emoji,
+          ...(entry.emojiId ? { emojiId: entry.emojiId, animated: entry.animated } : {}),
+          ...(entry.localIconPath ? { localIconPath: entry.localIconPath } : {}),
+          totalCount: entry.totalCount,
+          messageCount: entry.messageCounts.size,
+          highlights,
+        };
+      });
+
+      return {
+        id,
+        title,
+        description,
+        kind: "emote-spotlight",
         items,
       };
     },
@@ -289,18 +424,16 @@ export function createDefaultRegistry(): CategoryRegistry {
         "top-prolific-senders",
         "Top 3 Most Prolific Senders",
         "The 3 most active members and their top 5 most-reacted messages.",
-        "most",
         3,
         5,
       ),
     )
     .register(
-      buildSenderSpotlightCategory(
-        "bottom-senders",
-        "Bottom 3 Message Senders",
-        "The 3 quietest active members (at least 1 post) and their top 5 messages.",
-        "least",
-        3,
+      buildTopEmotesCategory(
+        "top-emotes",
+        "Top 5 Emotes",
+        "The 5 most-used reaction emotes and the top 5 messages for each.",
+        5,
         5,
       ),
     );

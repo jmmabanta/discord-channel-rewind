@@ -6,6 +6,7 @@ import {
   classifyMessageMedia,
   compareByReactionsThenOldest,
   createDefaultRegistry,
+  getReactionEmoteKey,
 } from "./registry.js";
 import type { RewindMessage } from "./types.js";
 
@@ -136,7 +137,7 @@ describe("CategoryRegistry", () => {
     expect(results[0]?.items).toHaveLength(1);
   });
 
-  it("computes default categories including top/bottom senders", () => {
+  it("computes default categories including top-prolific-senders and top-emotes", () => {
     const messages: RewindMessage[] = [
       makeMessage({ id: "1", authorId: "a", authorName: "Alice", reactionCount: 4 }),
       makeMessage({ id: "2", authorId: "a", authorName: "Alice", reactionCount: 2 }),
@@ -156,7 +157,7 @@ describe("CategoryRegistry", () => {
       "top-pictures",
       "top-videos",
       "top-prolific-senders",
-      "bottom-senders",
+      "top-emotes",
     ]);
   });
 
@@ -295,7 +296,6 @@ describe("CategoryRegistry", () => {
     );
 
     const topSenders = snapshot.categories.find((c) => c.id === "top-prolific-senders");
-    const bottomSenders = snapshot.categories.find((c) => c.id === "bottom-senders");
 
     expect(topSenders?.kind).toBe("sender-spotlight");
     if (topSenders?.kind === "sender-spotlight") {
@@ -308,17 +308,190 @@ describe("CategoryRegistry", () => {
         "m5",
       ]);
     }
+  });
+});
 
-    expect(bottomSenders?.kind).toBe("sender-spotlight");
-    if (bottomSenders?.kind === "sender-spotlight") {
-      expect(bottomSenders.items[0]?.highlights).toHaveLength(5);
-      expect(bottomSenders.items[0]?.highlights.map((h) => h.id)).toEqual([
-        "m2",
-        "m7",
-        "m4",
-        "m3",
-        "m5",
-      ]);
+describe("top-emotes category", () => {
+  it("computes stable reaction emote keys for Unicode and custom emojis", () => {
+    expect(getReactionEmoteKey({ emoji: "🔥" })).toBe("unicode:🔥");
+    expect(getReactionEmoteKey({ emoji: ":shipit:", emojiId: "12345" })).toBe("custom:12345");
+  });
+
+  it("ranks top 5 Unicode and custom emotes by total count, tie-breaks properly, and ranks top 5 messages per emote", () => {
+    const messages: RewindMessage[] = [
+      // Bot message should be excluded
+      makeMessage({
+        id: "bot-1",
+        authorIsBot: true,
+        reactionCount: 99,
+        reactions: [{ emoji: "🤖", count: 99 }],
+      }),
+      // m1: strong 🔥 (10), :shipit: (4)
+      makeMessage({
+        id: "m1",
+        timestamp: "2026-01-10T00:00:00.000Z",
+        reactionCount: 14,
+        reactions: [
+          { emoji: "🔥", count: 10 },
+          { emoji: ":oldship:", count: 4, emojiId: "9001", animated: false },
+        ],
+      }),
+      // m2: later renamed :shipit: (8) + 😂 (6)
+      makeMessage({
+        id: "m2",
+        timestamp: "2026-03-01T00:00:00.000Z",
+        reactionCount: 14,
+        reactions: [
+          { emoji: ":shipit:", count: 8, emojiId: "9001", animated: true },
+          { emoji: "😂", count: 6 },
+        ],
+      }),
+      // m3: 🔥 (5) + ❤️ (9) + 💯 (4) -> total 18
+      makeMessage({
+        id: "m3",
+        timestamp: "2026-02-15T00:00:00.000Z",
+        reactionCount: 18,
+        reactions: [
+          { emoji: "🔥", count: 5 },
+          { emoji: "❤️", count: 9 },
+          { emoji: "💯", count: 4 },
+        ],
+      }),
+      // m4: ties m5 on 🔥 count (5), but m4 has higher total reactions (15 > 12)
+      makeMessage({
+        id: "m4",
+        timestamp: "2026-04-01T00:00:00.000Z",
+        reactionCount: 15,
+        reactions: [
+          { emoji: "🔥", count: 5 },
+          { emoji: "👀", count: 10 },
+        ],
+      }),
+      // m5: 🔥 (5) + 👍 (7)
+      makeMessage({
+        id: "m5",
+        timestamp: "2026-01-05T00:00:00.000Z",
+        reactionCount: 12,
+        reactions: [
+          { emoji: "🔥", count: 5 },
+          { emoji: "👍", count: 7 },
+        ],
+      }),
+      // m6: ties m7 on 🔥 count (3) and total reactions (3); m6 is older
+      makeMessage({
+        id: "m6",
+        timestamp: "2026-01-02T00:00:00.000Z",
+        reactionCount: 3,
+        reactions: [{ emoji: "🔥", count: 3 }],
+      }),
+      // m7: 🔥 (3)
+      makeMessage({
+        id: "m7",
+        timestamp: "2026-05-01T00:00:00.000Z",
+        reactionCount: 3,
+        reactions: [{ emoji: "🔥", count: 3 }],
+      }),
+      // m8: 🎉 (6) -> ties 😂 on total count (6), but 🎉 has 2 msgs vs 😂 1 msg
+      makeMessage({
+        id: "m8",
+        timestamp: "2026-06-01T00:00:00.000Z",
+        reactionCount: 6,
+        reactions: [{ emoji: "🎉", count: 3 }],
+      }),
+      makeMessage({
+        id: "m9",
+        timestamp: "2026-06-02T00:00:00.000Z",
+        reactionCount: 3,
+        reactions: [{ emoji: "🎉", count: 3 }],
+      }),
+    ];
+
+    // Totals:
+    // 🔥 = 10+5+5+5+3+3 = 31 (6 msgs)
+    // custom:9001 = 4+8 = 12 (2 msgs, latest name :shipit:, animated: true)
+    // 👀 = 10 (1 msg)
+    // ❤️ = 9 (1 msg)
+    // 👍 = 7 (1 msg)
+    // 🎉 = 6 (2 msgs) -> #6, excluded from top 5
+    // 😂 = 6 (1 msg) -> #7, excluded from top 5
+    // 💯 = 4 (1 msg) -> #8, excluded from top 5
+
+    const snapshot = buildRewindSnapshot(
+      messages,
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+
+    const topEmotes = snapshot.categories.find((c) => c.id === "top-emotes");
+    expect(topEmotes?.kind).toBe("emote-spotlight");
+    if (topEmotes?.kind !== "emote-spotlight") return;
+
+    expect(topEmotes.items).toHaveLength(5);
+    expect(topEmotes.items.map((i) => i.emoteKey)).toEqual([
+      "unicode:🔥",
+      "custom:9001",
+      "unicode:👀",
+      "unicode:❤️",
+      "unicode:👍",
+    ]);
+    expect(topEmotes.items.map((i) => i.rank)).toEqual([1, 2, 3, 4, 5]);
+    expect(topEmotes.items[0]).toMatchObject({
+      totalCount: 31,
+      messageCount: 6,
+    });
+    // 🔥 highlights capped at 5: m1 (10), then 5-count tie broken by total reactions (m3=18, m4=15, m5=12), then m6 (3, older than m7)
+    expect(topEmotes.items[0]?.highlights.map((m) => m.id)).toEqual(["m1", "m3", "m4", "m5", "m6"]);
+
+    // Custom emoji retains latest name & animated flag
+    expect(topEmotes.items[1]).toMatchObject({
+      emoji: ":shipit:",
+      emojiId: "9001",
+      animated: true,
+      totalCount: 12,
+      messageCount: 2,
+    });
+    expect(topEmotes.items[1]?.highlights.map((m) => m.id)).toEqual(["m2", "m1"]);
+
+    // Same message (m3/m4/m5) can appear across multiple emote slides
+    expect(topEmotes.items[2]?.highlights.map((m) => m.id)).toEqual(["m4"]);
+    expect(topEmotes.items[3]?.highlights.map((m) => m.id)).toEqual(["m3"]);
+    expect(topEmotes.items[4]?.highlights.map((m) => m.id)).toEqual(["m5"]);
+  });
+
+  it("breaks equal-total, equal-message-count emote ties by oldest appearance and returns empty items when no reactions exist", () => {
+    const emptySnapshot = buildRewindSnapshot(
+      [makeMessage({ id: "1", reactions: [] })],
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+    const emptyEmotes = emptySnapshot.categories.find((c) => c.id === "top-emotes");
+    expect(emptyEmotes?.kind).toBe("emote-spotlight");
+    if (emptyEmotes?.kind === "emote-spotlight") {
+      expect(emptyEmotes.items).toEqual([]);
+    }
+
+    const tieSnapshot = buildRewindSnapshot(
+      [
+        makeMessage({
+          id: "late",
+          timestamp: "2026-08-01T00:00:00.000Z",
+          reactionCount: 5,
+          reactions: [{ emoji: "🚀", count: 5 }],
+        }),
+        makeMessage({
+          id: "early",
+          timestamp: "2026-02-01T00:00:00.000Z",
+          reactionCount: 5,
+          reactions: [{ emoji: "✨", count: 5 }],
+        }),
+      ],
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+    const tieEmotes = tieSnapshot.categories.find((c) => c.id === "top-emotes");
+    expect(tieEmotes?.kind).toBe("emote-spotlight");
+    if (tieEmotes?.kind === "emote-spotlight") {
+      expect(tieEmotes.items.map((i) => i.emoji)).toEqual(["✨", "🚀"]);
     }
   });
 });
