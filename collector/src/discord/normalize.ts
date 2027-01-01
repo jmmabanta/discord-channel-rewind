@@ -18,11 +18,15 @@ const EXTERNAL_VIDEO_HOSTS = [
   "x.com",
   "fxtwitter.com",
   "vxtwitter.com",
+  "fixupx.com",
+  "fixvx.com",
   "vimeo.com",
   "twitch.tv",
   "clips.twitch.tv",
   "instagram.com",
   "reddit.com",
+  "vxreddit.com",
+  "rxddit.com",
   "v.redd.it",
   "streamable.com",
 ];
@@ -56,11 +60,17 @@ function inferProviderFromUrl(rawUrl: string | undefined): string | undefined {
     const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./, "");
     if (host.includes("youtube") || host === "youtu.be") return "YouTube";
     if (host.includes("tiktok")) return "TikTok";
-    if (host.includes("twitter") || host === "x.com") return "X / Twitter";
+    if (
+      host.includes("twitter") ||
+      host === "x.com" ||
+      host === "fixupx.com" ||
+      host === "fixvx.com"
+    )
+      return "X / Twitter";
     if (host.includes("twitch")) return "Twitch";
     if (host.includes("vimeo")) return "Vimeo";
     if (host.includes("instagram")) return "Instagram";
-    if (host.includes("reddit") || host === "v.redd.it") return "Reddit";
+    if (host.includes("reddit") || host === "rxddit.com" || host === "v.redd.it") return "Reddit";
     if (host.includes("streamable")) return "Streamable";
     return host;
   } catch {

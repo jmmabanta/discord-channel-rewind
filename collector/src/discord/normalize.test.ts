@@ -117,4 +117,34 @@ describe("normalizeDiscordMessage", () => {
       animated: true,
     });
   });
+
+  it("normalizes fixupx and vxreddit video embeds as external-video with inferred providers", () => {
+    const raw = makeApiMessage({
+      content: "https://fixupx.com/user/status/123456",
+      embeds: [
+        {
+          type: "video" as APIMessage["embeds"][number]["type"],
+          url: "https://fixupx.com/user/status/123456",
+          video: { url: "https://video.twimg.com/clip.mp4" },
+        },
+        {
+          type: "video" as APIMessage["embeds"][number]["type"],
+          url: "https://vxreddit.com/r/gaming/comments/abc123/clip/",
+          video: { url: "https://v.redd.it/xyz/DASH_720.mp4" },
+        },
+      ],
+    });
+
+    const normalized = normalizeDiscordMessage(raw, "guild-1", "chan-1");
+    expect(normalized.mediaType).toBe("video");
+    expect(normalized.mediaItems).toHaveLength(2);
+    expect(normalized.mediaItems[0]).toMatchObject({
+      kind: "external-video",
+      providerName: "X / Twitter",
+    });
+    expect(normalized.mediaItems[1]).toMatchObject({
+      kind: "external-video",
+      providerName: "Reddit",
+    });
+  });
 });
