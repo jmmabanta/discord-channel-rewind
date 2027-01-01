@@ -248,7 +248,8 @@ export function StoryViewer({
     return () => window.removeEventListener("blur", handleWindowBlur);
   }, [isVideoControlled]);
 
-  // Keyboard navigation
+  // Keyboard navigation (arrow keys use the animated slide transition)
+  const animateToSlideRef = useRef<(direction: SwipeDirection) => void>(() => {});
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const isRangeFocused =
@@ -260,11 +261,11 @@ export function StoryViewer({
       } else if (event.key === "ArrowRight") {
         if (isRangeFocused) return;
         event.preventDefault();
-        goNext();
+        animateToSlideRef.current("next");
       } else if (event.key === "ArrowLeft") {
         if (isRangeFocused) return;
         event.preventDefault();
-        goPrev();
+        animateToSlideRef.current("prev");
       } else if (event.key === " " || event.code === "Space") {
         event.preventDefault();
         setIsPaused((p) => !p);
@@ -276,7 +277,7 @@ export function StoryViewer({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [goNext, goPrev, onClose, showVolumeControl, toggleMute]);
+  }, [onClose, showVolumeControl, toggleMute]);
 
   // Timed auto-advance via requestAnimationFrame & next-slide asset preloading
   const elapsedRef = useRef(0);
@@ -471,7 +472,14 @@ export function StoryViewer({
     endDrag();
   }
 
-  function commitSwipe(direction: SwipeDirection, offsetPx: number) {
+  /**
+   * Navigates with the card fly-out/slide-in animation. Used by swipes (starting
+   * from the dragged offset) as well as the side buttons and arrow keys.
+   */
+  function animateToSlide(direction: SwipeDirection, offsetPx = 0) {
+    if (swipeAnimatingRef.current) {
+      return;
+    }
     const navigate = () => (direction === "next" ? goNextRef.current() : goPrevRef.current());
     const el = trackRef.current;
 
@@ -489,6 +497,9 @@ export function StoryViewer({
     }
 
     swipeAnimatingRef.current = true;
+    // Pause auto-advance for the duration of the animation.
+    isDraggingRef.current = true;
+    setIsDragging(true);
     const exitOffset =
       (direction === "next" ? -1 : 1) * Math.max(el.offsetWidth, Math.abs(offsetPx)) * 1.1;
     setTrackStyle(getSwipeTransform(exitOffset), "0", SWIPE_EXIT_MS);
@@ -508,6 +519,11 @@ export function StoryViewer({
       }
     }, SWIPE_EXIT_MS);
   }
+
+  // Keep the keyboard handler pointed at the latest render's animateToSlide.
+  useEffect(() => {
+    animateToSlideRef.current = (direction) => animateToSlide(direction);
+  });
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (
@@ -572,7 +588,7 @@ export function StoryViewer({
 
     if (gesture === "swipe-next" || gesture === "swipe-prev") {
       suppressNextClick();
-      commitSwipe(gesture === "swipe-next" ? "next" : "prev", computeDragOffset(dx, canGoPrev));
+      animateToSlide(gesture === "swipe-next" ? "next" : "prev", computeDragOffset(dx, canGoPrev));
       return;
     }
     if (wasDragging) {
@@ -782,7 +798,7 @@ export function StoryViewer({
           <button
             type="button"
             className="story-edge-nav story-edge-prev"
-            onClick={goPrev}
+            onClick={() => animateToSlide("prev")}
             aria-label="Previous slide"
             data-story-interactive="true"
           >
@@ -791,7 +807,7 @@ export function StoryViewer({
           <button
             type="button"
             className="story-edge-nav story-edge-next"
-            onClick={goNext}
+            onClick={() => animateToSlide("next")}
             aria-label="Next slide"
             data-story-interactive="true"
           >
