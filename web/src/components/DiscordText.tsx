@@ -85,7 +85,16 @@ function DiscordSpoiler({ children }: { children: ReactNode }) {
   );
 }
 
-function renderNodes(nodes: readonly DiscordContentNode[], keyPrefix: string): ReactNode[] {
+interface RenderNodeOptions {
+  inline: boolean;
+  spoilerMode: "interactive" | "masked";
+}
+
+function renderNodes(
+  nodes: readonly DiscordContentNode[],
+  keyPrefix: string,
+  options: RenderNodeOptions,
+): ReactNode[] {
   return nodes.map((node, index) => {
     const key = `${keyPrefix}-${index}`;
     switch (node.type) {
@@ -109,6 +118,13 @@ function renderNodes(nodes: readonly DiscordContentNode[], keyPrefix: string): R
         );
       }
       case "code-block":
+        if (options.inline) {
+          return (
+            <code key={key} className="discord-inline-code">
+              {node.code}
+            </code>
+          );
+        }
         return (
           <pre key={key} className="discord-code-block" data-story-interactive="true">
             <code>{node.code}</code>
@@ -121,16 +137,39 @@ function renderNodes(nodes: readonly DiscordContentNode[], keyPrefix: string): R
           </code>
         );
       case "spoiler":
-        return <DiscordSpoiler key={key}>{renderNodes(node.children, key)}</DiscordSpoiler>;
+        if (options.spoilerMode === "masked") {
+          return (
+            <span
+              key={key}
+              className="discord-spoiler discord-spoiler-masked"
+              data-revealed="false"
+              aria-label="Hidden spoiler"
+            >
+              <span className="discord-spoiler-inner" aria-hidden="true">
+                {renderNodes(node.children, key, options)}
+              </span>
+            </span>
+          );
+        }
+        return (
+          <DiscordSpoiler key={key}>{renderNodes(node.children, key, options)}</DiscordSpoiler>
+        );
       case "bold":
-        return <strong key={key}>{renderNodes(node.children, key)}</strong>;
+        return <strong key={key}>{renderNodes(node.children, key, options)}</strong>;
       case "italic":
-        return <em key={key}>{renderNodes(node.children, key)}</em>;
+        return <em key={key}>{renderNodes(node.children, key, options)}</em>;
       case "underline":
-        return <u key={key}>{renderNodes(node.children, key)}</u>;
+        return <u key={key}>{renderNodes(node.children, key, options)}</u>;
       case "strikethrough":
-        return <s key={key}>{renderNodes(node.children, key)}</s>;
+        return <s key={key}>{renderNodes(node.children, key, options)}</s>;
       case "link":
+        if (options.inline) {
+          return (
+            <span key={key} className="discord-link-inline">
+              {node.label}
+            </span>
+          );
+        }
         return (
           <a
             key={key}
@@ -147,12 +186,28 @@ function renderNodes(nodes: readonly DiscordContentNode[], keyPrefix: string): R
   });
 }
 
-export function DiscordText({ content, className }: { content: string; className?: string }) {
+export function DiscordText({
+  content,
+  className,
+  as = "div",
+  inline = false,
+  spoilerMode = "interactive",
+}: {
+  content: string;
+  className?: string;
+  as?: "div" | "span";
+  inline?: boolean;
+  spoilerMode?: "interactive" | "masked";
+}) {
   const { customEmojis, resolvedMentions } = useSnapshotAssets();
   const nodes = useMemo(
     () => parseDiscordContent(content, { customEmojis, resolvedMentions }),
     [content, customEmojis, resolvedMentions],
   );
+  const rendered = renderNodes(nodes, "dt", { inline, spoilerMode });
 
-  return <div className={className}>{renderNodes(nodes, "dt")}</div>;
+  if (as === "span") {
+    return <span className={className}>{rendered}</span>;
+  }
+  return <div className={className}>{rendered}</div>;
 }

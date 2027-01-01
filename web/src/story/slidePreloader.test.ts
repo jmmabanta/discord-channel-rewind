@@ -226,6 +226,38 @@ describe("slidePreloader", () => {
         videos: [],
       });
     });
+
+    it("collects replyTo avatar and thumbnail URLs as preloaded images", () => {
+      const category: CategoryResult = {
+        id: "top-messages",
+        title: "Top Messages",
+        description: "Top messages",
+        kind: "ranked-messages",
+        items: [
+          {
+            rank: 1,
+            message: makeMessage({
+              id: "m-reply",
+              authorAvatarUrl: "./media/avatar-alice.png",
+              replyTo: {
+                status: "ok",
+                authorName: "Bob",
+                authorAvatarUrl: "./media/avatar-bob.png",
+                thumbnailLocalPath: "./media/reply-thumb.jpg",
+                content: "Original post",
+              },
+            }),
+          },
+        ],
+      };
+
+      const slides = buildCategorySlides(category);
+      const slide = slides[1] as StorySlide;
+      expect(collectSlideAssetUrls(slide)).toEqual({
+        images: ["./media/avatar-alice.png", "./media/avatar-bob.png", "./media/reply-thumb.jpg"],
+        videos: [],
+      });
+    });
   });
 
   describe("computeAdaptiveDeltaMs", () => {

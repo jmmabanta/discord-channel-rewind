@@ -26,6 +26,18 @@ function addMessageAssets(message: RewindMessage, images: Set<string>, videos: S
     images.add(avatar);
   }
 
+  if (message.replyTo?.status === "ok") {
+    const replyAvatar = message.replyTo.authorAvatarUrl?.trim();
+    if (replyAvatar) {
+      images.add(replyAvatar);
+    }
+    const replyThumb =
+      message.replyTo.thumbnailLocalPath?.trim() || message.replyTo.thumbnailUrl?.trim();
+    if (replyThumb) {
+      images.add(replyThumb);
+    }
+  }
+
   for (const reaction of message.reactions ?? []) {
     const icon = reaction.localIconPath?.trim();
     if (icon) {

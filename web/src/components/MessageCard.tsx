@@ -8,6 +8,7 @@ import {
 import { getInitialBrokenMediaIndices, getPlayableVideoSrc } from "../story/storyEngine";
 import { resolveExternalVideoEmbed } from "../story/externalVideoEmbed";
 import { DiscordText } from "./DiscordText";
+import { ReplyPreview } from "./ReplyPreview";
 import { SyncedExternalVideoPlayer } from "./SyncedExternalVideoPlayer";
 import { TwitterEmbedPlayer } from "./TwitterEmbedPlayer";
 
@@ -342,7 +343,7 @@ export function AuthorAvatar({
 }: {
   name: string;
   avatarUrl?: string;
-  size?: "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg";
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -392,6 +393,7 @@ export function MessageCard({
 
   return (
     <article className={`message-card${compact ? " message-card-compact" : ""}`}>
+      <ReplyPreview replyTo={message.replyTo} variant="compact" />
       <header className="message-header">
         <div className="message-author-group">
           {rank !== undefined && <span className={getRankClass(rank)}>#{rank}</span>}

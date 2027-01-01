@@ -62,6 +62,20 @@ function countWords(text: string): number {
   return trimmed.split(/\s+/).filter(Boolean).length;
 }
 
+export function getMessageReadingText(message: RewindMessage): string {
+  const parts: string[] = [];
+  if (message.replyTo?.status === "ok" && message.replyTo.content?.trim()) {
+    const replyWords = message.replyTo.content.trim().split(/\s+/).slice(0, 25);
+    if (replyWords.length > 0) {
+      parts.push(replyWords.join(" "));
+    }
+  }
+  if (message.content.trim()) {
+    parts.push(message.content.trim());
+  }
+  return parts.join(" ");
+}
+
 export function computeTextReadingDurationMs(text: string, minMs = 5000, maxMs = 10000): number {
   const words = countWords(text);
   const raw = 5000 + words * 140;
@@ -263,15 +277,16 @@ export function buildCategorySlides(category: CategoryResult): StorySlide[] {
         !allStaticallyUnavailable &&
         isVideo &&
         (hasPlayableVideo(message) || hasSyncableExternalVideo(message));
+      const readingText = getMessageReadingText(message);
       let durationMs: number;
       if (allStaticallyUnavailable) {
         durationMs = MISSING_MEDIA_DURATION_MS;
       } else if (isVideo) {
         durationMs = VIDEO_FALLBACK_DURATION_MS;
       } else if (message.mediaType === "picture") {
-        durationMs = computePictureDurationMs(message.content);
+        durationMs = computePictureDurationMs(readingText);
       } else {
-        durationMs = computeTextReadingDurationMs(message.content, 5000, 10000);
+        durationMs = computeTextReadingDurationMs(readingText, 5000, 10000);
       }
 
       return {
@@ -291,7 +306,7 @@ export function buildCategorySlides(category: CategoryResult): StorySlide[] {
   const totalItems = category.items.length;
   const reversed = [...category.items].reverse();
   const senderSlides: StorySlide[] = reversed.map((item) => {
-    const combinedText = item.highlights.map((h) => h.content).join(" ");
+    const combinedText = item.highlights.map(getMessageReadingText).join(" ");
     return {
       kind: "sender-spotlight",
       id: `${category.id}:sender:${item.authorId}`,

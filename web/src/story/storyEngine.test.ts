@@ -499,4 +499,56 @@ describe("storyEngine", () => {
     );
     expect(singleMissingSlide?.durationMs).toBe(MISSING_MEDIA_DURATION_MS);
   });
+
+  it("factors replied-to snippet words into reading duration for text, picture, and sender slides", () => {
+    const replyText = Array.from({ length: 20 }, (_, i) => `word${i}`).join(" ");
+    const baseTextMsg = makeMessage({ id: "t1", content: "Agreed!" });
+    const replyTextMsg = makeMessage({
+      id: "t2",
+      content: "Agreed!",
+      replyTo: { status: "ok", authorName: "Bob", content: replyText },
+    });
+
+    const textCategory: CategoryResult = {
+      id: "top-messages",
+      title: "Top Messages",
+      description: "",
+      kind: "ranked-messages",
+      items: [
+        { rank: 1, message: replyTextMsg },
+        { rank: 2, message: baseTextMsg },
+      ],
+    };
+    const textSlides = buildCategorySlides(textCategory);
+    expect(textSlides[2]!.durationMs).toBeGreaterThan(textSlides[1]!.durationMs);
+    expect(textSlides[2]!.durationMs).toBeLessThanOrEqual(10000);
+
+    const longCaption = Array.from({ length: 20 }, (_, i) => `cap${i}`).join(" ");
+    const picWithReply = makeMessage({
+      id: "p1",
+      content: longCaption,
+      mediaType: "picture",
+      mediaItems: [{ url: "https://cdn.example.com/pic.jpg", kind: "image" }],
+      replyTo: { status: "ok", authorName: "Bob", content: replyText },
+    });
+    const picWithoutReply = makeMessage({
+      id: "p2",
+      content: longCaption,
+      mediaType: "picture",
+      mediaItems: [{ url: "https://cdn.example.com/pic.jpg", kind: "image" }],
+    });
+    const picCategory: CategoryResult = {
+      id: "top-pictures",
+      title: "Top Pictures",
+      description: "",
+      kind: "ranked-messages",
+      items: [
+        { rank: 1, message: picWithReply },
+        { rank: 2, message: picWithoutReply },
+      ],
+    };
+    const picSlides = buildCategorySlides(picCategory);
+    expect(picSlides[2]!.durationMs).toBeGreaterThan(picSlides[1]!.durationMs);
+    expect(picSlides[2]!.durationMs).toBeLessThanOrEqual(8000);
+  });
 });

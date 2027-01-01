@@ -21,6 +21,7 @@ import {
   UnavailableMediaWarning,
 } from "./MessageCard";
 import { DiscordText } from "./DiscordText";
+import { ReplyPreview } from "./ReplyPreview";
 
 interface StorySlideViewProps {
   slide: StorySlide;
@@ -336,31 +337,34 @@ export function StorySlideView({
     return (
       <div className={`story-slide story-slide-text ${meta.themeClass}`}>
         <article className="story-quote-card">
-          <header className="story-quote-header">
-            <div className="story-author-group">
-              <span className={getRankClass(item.rank)}>#{item.rank}</span>
-              <AuthorAvatar
-                name={message.authorName}
-                avatarUrl={message.authorAvatarUrl}
-                size="md"
-              />
-              <div className="message-author-meta">
-                <span className="message-author-name">{message.authorName}</span>
-                <time className="message-timestamp" dateTime={message.timestamp}>
-                  {formatTimestamp(message.timestamp)}
-                </time>
+          <div className="story-quote-top">
+            <ReplyPreview replyTo={message.replyTo} variant="quote" />
+            <header className="story-quote-header">
+              <div className="story-author-group">
+                <span className={getRankClass(item.rank)}>#{item.rank}</span>
+                <AuthorAvatar
+                  name={message.authorName}
+                  avatarUrl={message.authorAvatarUrl}
+                  size="md"
+                />
+                <div className="message-author-meta">
+                  <span className="message-author-name">{message.authorName}</span>
+                  <time className="message-timestamp" dateTime={message.timestamp}>
+                    {formatTimestamp(message.timestamp)}
+                  </time>
+                </div>
               </div>
-            </div>
-            <a
-              className="story-jump-link"
-              href={message.jumpUrl}
-              target="_blank"
-              rel="noreferrer"
-              data-story-interactive="true"
-            >
-              Jump ↗
-            </a>
-          </header>
+              <a
+                className="story-jump-link"
+                href={message.jumpUrl}
+                target="_blank"
+                rel="noreferrer"
+                data-story-interactive="true"
+              >
+                Jump ↗
+              </a>
+            </header>
+          </div>
 
           <div className="story-quote-body" data-story-interactive="true">
             <DiscordText content={message.content} className={getTextSizeClass(message.content)} />
@@ -622,6 +626,7 @@ export function StorySlideView({
 
       <div className="story-bottom-overlay">
         <div className="story-overlay-inner">
+          <ReplyPreview replyTo={message.replyTo} variant="overlay" />
           <div className="story-overlay-meta">
             <div className="story-author-group">
               <span className={getRankClass(item.rank)}>#{item.rank}</span>
