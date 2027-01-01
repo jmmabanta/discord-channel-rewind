@@ -107,10 +107,69 @@ Configure these GitHub Repository **Variables** and **Secrets** (_Settings -> Se
   - `FIREBASE_PROJECT_ID`: Your separate Firebase Spark project ID (hosting the static website)
   - `GCP_REGION`: `us-central1`
   - `GCS_PUBLIC_BUCKET`: `<gcp-project-id>-rewind-public`
-  - `GCP_WIF_PROVIDER`: Your Workload Identity Federation provider resource name
-  - `GCP_WIF_SERVICE_ACCOUNT`: Your deployer service account email
+  - `GCP_WIF_PROVIDER`: `projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/github/providers/github-oidc` (must use the numeric `PROJECT_NUMBER`, not `PROJECT_ID`)
+  - `GCP_WIF_SERVICE_ACCOUNT`: Your deployer service account email (e.g. `github-deployer@<gcp-project-id>.iam.gserviceaccount.com`)
 - **Secrets**:
   - `FIREBASE_SERVICE_ACCOUNT`: Firebase Hosting deployer service account JSON (generated via `npx firebase-tools init hosting:github`)
+
+### Setting Up Workload Identity Federation (for `deploy-bot.yml`)
+
+Run these commands once in Cloud Shell (replace `PROJECT_ID` and `GITHUB_REPO` with your exact case-sensitive `owner/repo`):
+
+```bash
+PROJECT_ID="your-gcp-project-id"
+GITHUB_REPO="your-github-username/your-repo-name"
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+DEPLOYER_SA="github-deployer@${PROJECT_ID}.iam.gserviceaccount.com"
+
+# 1. Enable IAM Credentials & STS APIs required for WIF token exchange
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com --project="$PROJECT_ID"
+
+# 2. Create Workload Identity Pool and GitHub OIDC Provider
+gcloud iam workload-identity-pools create "github" \
+  --project="$PROJECT_ID" \
+  --location="global" \
+  --display-name="GitHub Actions Pool"
+
+gcloud iam workload-identity-pools providers create-oidc "github-oidc" \
+  --project="$PROJECT_ID" \
+  --location="global" \
+  --workload-identity-pool="github" \
+  --display-name="GitHub OIDC Provider" \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner" \
+  --attribute-condition="assertion.repository == '${GITHUB_REPO}'"
+
+# 3. Create deployer Service Account and allow this GitHub repo to impersonate it
+gcloud iam service-accounts create "github-deployer" \
+  --project="$PROJECT_ID" \
+  --display-name="GitHub Actions Deployer"
+
+gcloud iam service-accounts add-iam-policy-binding "$DEPLOYER_SA" \
+  --project="$PROJECT_ID" \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository/${GITHUB_REPO}"
+
+# 4. Grant permissions needed by deploy-bot.yml (push images + update Cloud Run service & job)
+gcloud artifacts repositories add-iam-policy-binding "rewind" \
+  --project="$PROJECT_ID" \
+  --location="us-central1" \
+  --member="serviceAccount:${DEPLOYER_SA}" \
+  --role="roles/artifactregistry.writer"
+
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:${DEPLOYER_SA}" \
+  --role="roles/run.developer"
+
+# Required for Cloud Run to attach the runtime rewind-runner SA on new revisions (iam.serviceAccounts.actAs)
+gcloud iam service-accounts add-iam-policy-binding "rewind-runner@${PROJECT_ID}.iam.gserviceaccount.com" \
+  --project="$PROJECT_ID" \
+  --role="roles/iam.serviceAccountUser" \
+  --member="serviceAccount:${DEPLOYER_SA}"
+
+echo "GCP_WIF_PROVIDER=projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/providers/github-oidc"
+echo "GCP_WIF_SERVICE_ACCOUNT=${DEPLOYER_SA}"
+```
 
 ---
 
