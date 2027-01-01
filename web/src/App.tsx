@@ -6,6 +6,7 @@ import { StoryViewer } from "./components/StoryViewer";
 import { formatStoryHash, parseStoryHash, type StoryRoute } from "./story/storyEngine";
 
 const REWIND_TOKEN_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const DATA_BASE_URL = (import.meta.env.VITE_DATA_BASE_URL?.trim() || "./data").replace(/\/+$/, "");
 
 export type ParsedRewindToken =
   { status: "missing" } | { status: "invalid"; raw: string } | { status: "valid"; token: string };
@@ -49,7 +50,7 @@ export function App() {
   useEffect(() => {
     if (!loadingToken) return;
     let cancelled = false;
-    const targetUrl = `./data/rewinds/${loadingToken}/rewind.json`;
+    const targetUrl = `${DATA_BASE_URL}/rewinds/${loadingToken}/rewind.json`;
 
     async function loadSnapshot() {
       try {

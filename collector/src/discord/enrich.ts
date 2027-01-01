@@ -195,6 +195,7 @@ export interface EnrichSnapshotOptions {
   channelId: string;
   token: string;
   snapshotDir: string;
+  publicDataBaseUrl?: string;
   mediaMaxBytes: number;
   warnings: string[];
 }
@@ -205,7 +206,8 @@ export async function enrichAndDownloadWinningSnapshot(
 ): Promise<RewindSnapshot> {
   const { rest, guildId, channelId, token, snapshotDir, mediaMaxBytes, warnings } = options;
   const winningMessages = collectWinningMessages(snapshot);
-  const publicAssetsBase = `./data/rewinds/${token}/assets`;
+  const dataBase = (options.publicDataBaseUrl?.trim() || "./data").replace(/\/+$/, "");
+  const publicAssetsBase = `${dataBase}/rewinds/${token}/assets`;
   const assetsRootDir = path.join(snapshotDir, "assets");
 
   // Ensure assets root exists without deleting it (prevents watcher/serving races during live refresh)

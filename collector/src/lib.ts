@@ -68,12 +68,14 @@ export interface RunChannelCollectionOptions {
   outputDir: string;
   cacheDir: string;
   publicBaseUrl: string;
+  publicDataBaseUrl?: string;
   baseDir?: string;
   onProgress?: (progress: CollectionProgress) => void;
 }
 
 export interface RunChannelCollectionResult {
   token: string;
+  snapshotDir: string;
   snapshotFile: string;
   url: string;
   snapshot: RewindSnapshot;
@@ -163,6 +165,7 @@ export async function runChannelCollection(
     channelId: options.channelId,
     token,
     snapshotDir,
+    publicDataBaseUrl: options.publicDataBaseUrl,
     mediaMaxBytes: options.mediaMaxBytes,
     warnings,
   });
@@ -181,6 +184,7 @@ export async function runChannelCollection(
   const baseUrl = options.publicBaseUrl.replace(/\/+$/, "");
   return {
     token,
+    snapshotDir,
     snapshotFile,
     url: `${baseUrl}/?r=${token}`,
     snapshot,
