@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { classifyMediaItem, type MediaItem, type RewindMessage } from "@rewind/core";
 import {
   computeVideoSequenceProgress,
   getCategoryDisplayMeta,
+  getInitialBrokenMediaIndices,
   getPlayableVideoSrc,
+  resolveMediaAvailabilityState,
   type StorySlide,
 } from "../story/storyEngine";
 import { resolveExternalVideoEmbed } from "../story/externalVideoEmbed";
@@ -16,6 +18,7 @@ import {
   isLoopingGifvVideo,
   MessageCard,
   ReactionPill,
+  UnavailableMediaWarning,
 } from "./MessageCard";
 import { DiscordText } from "./DiscordText";
 
@@ -28,6 +31,7 @@ interface StorySlideViewProps {
   onVideoProgress: (ratio: number) => void;
   onVideoEnded: () => void;
   onVideoError: () => void;
+  onAllMediaUnavailable: () => void;
   onVideoSelect?: () => void;
   onTogglePause?: () => void;
   onExternalVideoPlay?: () => void;
@@ -126,14 +130,22 @@ function StoryVideoPlayer({
       onVideoProgressRef.current(ratio);
     }
 
+    const isAbortError = (err: unknown): boolean =>
+      err instanceof DOMException && err.name === "AbortError";
+
     const playPromise = video.play();
     if (playPromise !== undefined) {
-      void playPromise.catch(() => {
+      void playPromise.catch((err: unknown) => {
+        if (isAbortError(err)) {
+          return;
+        }
         if (!video.muted) {
           video.muted = true;
           onAutoplayMutedFallback();
-          void video.play().catch(() => {
-            onVideoError();
+          void video.play().catch((mutedErr: unknown) => {
+            if (!isAbortError(mutedErr)) {
+              onVideoError();
+            }
           });
         } else {
           onVideoError();
@@ -186,8 +198,14 @@ function getMediaGridCountAttr(count: number): "1" | "2" | "many" {
 function findPrimaryPictureUrl(
   items: readonly MediaItem[],
   mediaType: RewindMessage["mediaType"],
+  brokenIndices: ReadonlySet<number>,
 ): string | undefined {
-  for (const item of items) {
+  for (let idx = 0; idx < items.length; idx += 1) {
+    if (brokenIndices.has(idx)) {
+      continue;
+    }
+    const item = items[idx];
+    if (!item) continue;
     if (item.kind === "external-video") {
       const thumb =
         item.thumbnailLocalPath ??
@@ -220,13 +238,31 @@ export function StorySlideView({
   onVideoProgress,
   onVideoEnded,
   onVideoError,
+  onAllMediaUnavailable,
   onVideoSelect,
   onTogglePause,
   onExternalVideoPlay,
 }: StorySlideViewProps) {
   const [activeVideoPos, setActiveVideoPos] = useState(0);
-  const [failedVideoIndices, setFailedVideoIndices] = useState<Set<number>>(() => new Set());
+  const [brokenIndices, setBrokenIndices] = useState<Set<number>>(() =>
+    slide.kind === "ranked-message" ? getInitialBrokenMediaIndices(slide.item.message) : new Set(),
+  );
+  const [closedVideoIndices, setClosedVideoIndices] = useState<Set<number>>(() => new Set());
+  const [backdropFailed, setBackdropFailed] = useState(false);
   const meta = getCategoryDisplayMeta(slide.category);
+
+  const mediaItemsCount =
+    slide.kind === "ranked-message" &&
+    (slide.item.message.mediaType === "picture" || slide.item.message.mediaType === "video")
+      ? slide.item.message.mediaItems.length
+      : 0;
+  const availability = resolveMediaAvailabilityState(mediaItemsCount, brokenIndices.size);
+
+  useEffect(() => {
+    if (availability.allMissing) {
+      onAllMediaUnavailable();
+    }
+  }, [availability.allMissing, onAllMediaUnavailable]);
 
   if (slide.kind === "category-intro") {
     return (
@@ -338,11 +374,13 @@ export function StorySlideView({
     );
   }
 
-  const ambientImageUrl = findPrimaryPictureUrl(message.mediaItems, message.mediaType);
+  const ambientImageUrl = availability.allMissing
+    ? undefined
+    : findPrimaryPictureUrl(message.mediaItems, message.mediaType, brokenIndices);
   const playableVideoIndices: number[] = [];
   if (message.mediaType === "video") {
     message.mediaItems.forEach((m, idx) => {
-      if (failedVideoIndices.has(idx)) {
+      if (brokenIndices.has(idx) || closedVideoIndices.has(idx)) {
         return;
       }
       if (m.kind === "external-video") {
@@ -394,154 +432,193 @@ export function StorySlideView({
     }
   };
 
-  const handleItemVideoError = (itemIdx: number) => {
-    setFailedVideoIndices((prev) => {
-      if (prev.has(itemIdx)) return prev;
-      const next = new Set(prev);
-      next.add(itemIdx);
-      const remaining = playableVideoIndices.filter((i) => !next.has(i));
-      if (remaining.length === 0) {
-        onVideoError();
-      }
-      return next;
-    });
-  };
+  const markItemBroken = useCallback(
+    (itemIdx: number) => {
+      setBrokenIndices((prev) => {
+        if (prev.has(itemIdx)) return prev;
+        const next = new Set(prev);
+        next.add(itemIdx);
+        if (message.mediaType === "video") {
+          const remaining = playableVideoIndices.filter(
+            (i) => !next.has(i) && !closedVideoIndices.has(i),
+          );
+          if (remaining.length === 0) {
+            onVideoError();
+          }
+        }
+        return next;
+      });
+    },
+    [closedVideoIndices, message.mediaType, onVideoError, playableVideoIndices],
+  );
+
+  const handleCloseSyncedPreview = useCallback(
+    (itemIdx: number) => {
+      setClosedVideoIndices((prev) => {
+        if (prev.has(itemIdx)) return prev;
+        const next = new Set(prev);
+        next.add(itemIdx);
+        const remaining = playableVideoIndices.filter((i) => !brokenIndices.has(i) && !next.has(i));
+        if (remaining.length === 0) {
+          onVideoError();
+        }
+        return next;
+      });
+    },
+    [brokenIndices, onVideoError, playableVideoIndices],
+  );
 
   return (
     <div className={`story-slide story-slide-media ${meta.themeClass}`}>
-      {ambientImageUrl && (
-        <img className="story-ambient-backdrop" src={ambientImageUrl} alt="" aria-hidden="true" />
+      {ambientImageUrl && !backdropFailed && (
+        <img
+          className="story-ambient-backdrop"
+          src={ambientImageUrl}
+          alt=""
+          aria-hidden="true"
+          onError={() => setBackdropFailed(true)}
+        />
       )}
 
-      <div
-        className="story-media-stage"
-        data-count={getMediaGridCountAttr(message.mediaItems.length)}
-        data-media-type={message.mediaType}
-      >
-        {message.mediaItems.map((mediaItem, idx) => {
-          if (mediaItem.kind === "external-video") {
-            const embed = resolveExternalVideoEmbed(mediaItem.externalUrl ?? mediaItem.url);
-            const isSynced = Boolean(embed?.supportsPlaybackSync) && !failedVideoIndices.has(idx);
-            const isActive = isSynced ? idx === activeItemIdx : true;
-            return (
-              <div key={`${message.id}-extvid-${idx}`} className="story-media-cell">
-                <ExternalVideoCard
-                  item={mediaItem}
-                  autoPlay
-                  isActive={isActive}
-                  isPaused={isPaused}
-                  isMuted={isMuted}
-                  volume={volume}
-                  onPlay={isSynced ? undefined : onExternalVideoPlay}
-                  onAutoplayMutedFallback={onAutoplayMutedFallback}
-                  onVideoProgress={isSynced ? handleSequenceProgress : undefined}
-                  onVideoEnded={isSynced ? handleSequenceEnded : undefined}
-                  onVideoError={isSynced ? () => handleItemVideoError(idx) : undefined}
-                />
-              </div>
-            );
-          }
-
-          const src = mediaItem.localPath ?? mediaItem.url;
-          if (isImageItem(mediaItem, message.mediaType)) {
-            if (isLoopingGifvVideo(mediaItem, src)) {
+      {availability.allMissing ? (
+        <div className="story-media-stage" data-count="1" data-media-type={message.mediaType}>
+          <div className="story-media-cell">
+            <UnavailableMediaWarning jumpUrl={message.jumpUrl} />
+          </div>
+        </div>
+      ) : (
+        <div
+          className="story-media-stage"
+          data-count={getMediaGridCountAttr(message.mediaItems.length)}
+          data-media-type={message.mediaType}
+        >
+          {message.mediaItems.map((mediaItem, idx) => {
+            if (brokenIndices.has(idx)) {
               return (
-                <div key={`${message.id}-gifv-${idx}`} className="story-media-cell">
-                  <video className="story-media-image" src={src} autoPlay loop muted playsInline />
+                <div key={`${message.id}-missing-${idx}`} className="story-media-cell">
+                  <UnavailableMediaWarning jumpUrl={message.jumpUrl} />
                 </div>
               );
             }
-            return (
-              <div key={`${message.id}-media-${idx}`} className="story-media-cell">
-                <img
-                  className="story-media-image"
-                  src={src}
-                  alt={mediaItem.filename ?? message.content ?? "Shared picture"}
-                />
-              </div>
-            );
-          }
 
-          if (message.mediaType === "video") {
-            const playableSrc = failedVideoIndices.has(idx)
-              ? undefined
-              : getPlayableVideoSrc(mediaItem);
-            if (playableSrc) {
-              const isActive = idx === activeItemIdx;
-              const playablePos = playableVideoIndices.indexOf(idx);
-              const isSelectable = totalPlayable > 1 && playablePos >= 0;
+            if (mediaItem.kind === "external-video") {
+              const embed = resolveExternalVideoEmbed(mediaItem.externalUrl ?? mediaItem.url);
+              const isSynced =
+                Boolean(embed?.supportsPlaybackSync) &&
+                !brokenIndices.has(idx) &&
+                !closedVideoIndices.has(idx);
+              const isActive = isSynced ? idx === activeItemIdx : true;
               return (
-                <div
-                  key={`${message.id}-video-${idx}`}
-                  className="story-media-cell"
-                  data-video-playable="true"
-                  data-video-active={isSelectable ? String(isActive) : undefined}
-                  data-story-interactive="true"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={
-                    isActive
-                      ? isPaused
-                        ? "Play video"
-                        : "Pause video"
-                      : `Play video ${playablePos + 1} of ${totalPlayable}`
-                  }
-                  onClick={() => handleVideoCellActivate(isActive, playablePos)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      handleVideoCellActivate(isActive, playablePos);
-                    }
-                  }}
-                >
-                  <StoryVideoPlayer
-                    src={playableSrc}
+                <div key={`${message.id}-extvid-${idx}`} className="story-media-cell">
+                  <ExternalVideoCard
+                    item={mediaItem}
+                    autoPlay
+                    isActive={isActive}
                     isPaused={isPaused}
                     isMuted={isMuted}
                     volume={volume}
-                    isActive={isActive}
+                    onPlay={isSynced ? undefined : onExternalVideoPlay}
                     onAutoplayMutedFallback={onAutoplayMutedFallback}
-                    onVideoProgress={handleSequenceProgress}
-                    onVideoEnded={handleSequenceEnded}
-                    onVideoError={() => handleItemVideoError(idx)}
+                    onVideoProgress={isSynced ? handleSequenceProgress : undefined}
+                    onVideoEnded={isSynced ? handleSequenceEnded : undefined}
+                    onVideoError={isSynced ? () => markItemBroken(idx) : undefined}
+                    onEmbedError={() => markItemBroken(idx)}
+                    onClosePreview={isSynced ? () => handleCloseSyncedPreview(idx) : undefined}
                   />
-                  {isActive && isPaused && (
-                    <span className="story-video-paused-badge" aria-hidden="true">
-                      ▶
-                    </span>
-                  )}
                 </div>
               );
             }
 
-            return (
-              <div key={`${message.id}-placeholder-${idx}`} className="story-video-placeholder">
-                <span className="story-video-placeholder-icon" aria-hidden="true">
-                  ▶
-                </span>
-                <p className="story-video-placeholder-name">
-                  {mediaItem.filename ?? "video-clip.mp4"}
-                </p>
-                <p className="story-video-placeholder-sub">
-                  Video link expired or unavailable — re-run /generate-rewind to refresh, or open in
-                  Discord.
-                </p>
-                <a
-                  className="external-video-link"
-                  href={message.jumpUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  data-story-interactive="true"
-                >
-                  Open in Discord ↗
-                </a>
-              </div>
-            );
-          }
+            const src = mediaItem.localPath ?? mediaItem.url;
+            if (isImageItem(mediaItem, message.mediaType)) {
+              if (isLoopingGifvVideo(mediaItem, src)) {
+                return (
+                  <div key={`${message.id}-gifv-${idx}`} className="story-media-cell">
+                    <video
+                      className="story-media-image"
+                      src={src}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      onError={() => markItemBroken(idx)}
+                    />
+                  </div>
+                );
+              }
+              return (
+                <div key={`${message.id}-media-${idx}`} className="story-media-cell">
+                  <img
+                    className="story-media-image"
+                    src={src}
+                    alt={mediaItem.filename ?? message.content ?? "Shared picture"}
+                    onError={() => markItemBroken(idx)}
+                  />
+                </div>
+              );
+            }
 
-          return null;
-        })}
-      </div>
+            if (message.mediaType === "video") {
+              const playableSrc = getPlayableVideoSrc(mediaItem);
+              if (playableSrc) {
+                const isActive = idx === activeItemIdx;
+                const playablePos = playableVideoIndices.indexOf(idx);
+                const isSelectable = totalPlayable > 1 && playablePos >= 0;
+                return (
+                  <div
+                    key={`${message.id}-video-${idx}`}
+                    className="story-media-cell"
+                    data-video-playable="true"
+                    data-video-active={isSelectable ? String(isActive) : undefined}
+                    data-story-interactive="true"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={
+                      isActive
+                        ? isPaused
+                          ? "Play video"
+                          : "Pause video"
+                        : `Play video ${playablePos + 1} of ${totalPlayable}`
+                    }
+                    onClick={() => handleVideoCellActivate(isActive, playablePos)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        handleVideoCellActivate(isActive, playablePos);
+                      }
+                    }}
+                  >
+                    <StoryVideoPlayer
+                      src={playableSrc}
+                      isPaused={isPaused}
+                      isMuted={isMuted}
+                      volume={volume}
+                      isActive={isActive}
+                      onAutoplayMutedFallback={onAutoplayMutedFallback}
+                      onVideoProgress={handleSequenceProgress}
+                      onVideoEnded={handleSequenceEnded}
+                      onVideoError={() => markItemBroken(idx)}
+                    />
+                    {isActive && isPaused && (
+                      <span className="story-video-paused-badge" aria-hidden="true">
+                        ▶
+                      </span>
+                    )}
+                  </div>
+                );
+              }
+
+              return (
+                <div key={`${message.id}-placeholder-${idx}`} className="story-media-cell">
+                  <UnavailableMediaWarning jumpUrl={message.jumpUrl} />
+                </div>
+              );
+            }
+
+            return null;
+          })}
+        </div>
+      )}
 
       <div className="story-bottom-overlay">
         <div className="story-overlay-inner">

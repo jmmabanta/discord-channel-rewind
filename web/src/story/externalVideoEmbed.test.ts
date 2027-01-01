@@ -138,8 +138,9 @@ describe("resolveExternalVideoEmbed", () => {
         embedUrl: "https://platform.twitter.com/embed/Tweet.html?id=20&theme=dark&dnt=true",
         aspect: "tweet",
         autoPlaySupported: false,
-        playerKind: "iframe",
+        playerKind: "twitter",
         supportsPlaybackSync: false,
+        videoId: "20",
       });
     }
   });

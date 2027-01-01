@@ -1,6 +1,6 @@
 export type ExternalVideoAspect = "16:9" | "9:16" | "4:5" | "tweet";
 
-export type ExternalVideoPlayerKind = "youtube" | "vimeo" | "twitch-vod" | "iframe";
+export type ExternalVideoPlayerKind = "youtube" | "vimeo" | "twitch-vod" | "twitter" | "iframe";
 
 export interface ExternalVideoEmbed {
   provider: string;
@@ -242,8 +242,9 @@ function resolveTwitter(parsed: URL, host: string): ExternalVideoEmbed | undefin
     embedUrl: `https://platform.twitter.com/embed/Tweet.html?id=${tweetId}&theme=dark&dnt=true`,
     aspect: "tweet",
     autoPlaySupported: false,
-    playerKind: "iframe",
+    playerKind: "twitter",
     supportsPlaybackSync: false,
+    videoId: tweetId,
   };
 }
 

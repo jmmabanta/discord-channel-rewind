@@ -1,14 +1,15 @@
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   classifyMediaItem,
   type MediaItem,
   type MessageReaction,
   type RewindMessage,
 } from "@rewind/core";
-import { getPlayableVideoSrc } from "../story/storyEngine";
+import { getInitialBrokenMediaIndices, getPlayableVideoSrc } from "../story/storyEngine";
 import { resolveExternalVideoEmbed } from "../story/externalVideoEmbed";
 import { DiscordText } from "./DiscordText";
 import { SyncedExternalVideoPlayer } from "./SyncedExternalVideoPlayer";
+import { TwitterEmbedPlayer } from "./TwitterEmbedPlayer";
 
 const TIMESTAMP_FORMATTER = new Intl.DateTimeFormat("en-US", {
   month: "short",
@@ -84,6 +85,53 @@ export function ReactionPill({
   );
 }
 
+export function UnavailableMediaWarning({
+  jumpUrl,
+  compact = false,
+}: {
+  jumpUrl?: string;
+  compact?: boolean;
+}) {
+  if (compact) {
+    return (
+      <div className="media-warning-compact" role="status" aria-label="Attachment unavailable">
+        <span className="media-warning-compact-icon" aria-hidden="true">
+          ⚠
+        </span>
+        <div className="video-meta">
+          <span className="video-filename">Attachment unavailable</span>
+          <span className="video-subtitle">
+            This link or embed could not be loaded and may no longer be accessible.
+          </span>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="story-media-warning" role="status" aria-label="Attachment unavailable">
+      <span className="story-media-warning-icon" aria-hidden="true">
+        ⚠
+      </span>
+      <p className="story-media-warning-title">Attachment unavailable</p>
+      <p className="story-media-warning-sub">
+        This link or embed could not be loaded and may no longer be accessible.
+      </p>
+      {jumpUrl && (
+        <a
+          className="external-video-link"
+          href={jumpUrl}
+          target="_blank"
+          rel="noreferrer"
+          data-story-interactive="true"
+        >
+          Open in Discord ↗
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function ExternalVideoCard({
   item,
   compact = false,
@@ -97,6 +145,8 @@ export function ExternalVideoCard({
   onVideoProgress,
   onVideoEnded,
   onVideoError,
+  onEmbedError,
+  onClosePreview,
 }: {
   item: MediaItem;
   compact?: boolean;
@@ -110,6 +160,8 @@ export function ExternalVideoCard({
   onVideoProgress?: (ratio: number) => void;
   onVideoEnded?: () => void;
   onVideoError?: () => void;
+  onEmbedError?: () => void;
+  onClosePreview?: () => void;
 }) {
   const href = item.externalUrl ?? item.url;
   const initialMutedRef = useRef(isMuted);
@@ -120,6 +172,7 @@ export function ExternalVideoCard({
     Boolean(embed && (autoPlay || (!thumb && !compact))),
   );
   const [thumbFailed, setThumbFailed] = useState(false);
+  const [embedFailed, setEmbedFailed] = useState(false);
 
   const canSyncPlayback = Boolean(
     embed?.supportsPlaybackSync &&
@@ -129,11 +182,37 @@ export function ExternalVideoCard({
     onVideoError,
   );
 
+  const isUnresolvableBroken = !embed && (!thumb || thumbFailed);
+
+  const handleEmbedError = useCallback(() => {
+    setEmbedFailed(true);
+    onEmbedError?.();
+  }, [onEmbedError]);
+
+  const handleSyncedVideoError = useCallback(() => {
+    setEmbedFailed(true);
+    if (onEmbedError) {
+      onEmbedError();
+    } else {
+      onVideoError?.();
+    }
+  }, [onEmbedError, onVideoError]);
+
+  useEffect(() => {
+    if (isUnresolvableBroken) {
+      onEmbedError?.();
+    }
+  }, [isUnresolvableBroken, onEmbedError]);
+
   const startPlayback = () => {
     if (!embed) return;
     setIsPlaying(true);
     onPlay?.();
   };
+
+  if (embedFailed || isUnresolvableBroken) {
+    return <UnavailableMediaWarning compact={compact} />;
+  }
 
   if (embed && isPlaying) {
     return (
@@ -143,11 +222,13 @@ export function ExternalVideoCard({
         data-story-interactive="true"
       >
         <div className="external-video-frame-wrap">
-          {canSyncPlayback &&
-          onAutoplayMutedFallback &&
-          onVideoProgress &&
-          onVideoEnded &&
-          onVideoError ? (
+          {embed.playerKind === "twitter" && embed.videoId ? (
+            <TwitterEmbedPlayer tweetId={embed.videoId} onError={handleEmbedError} />
+          ) : canSyncPlayback &&
+            onAutoplayMutedFallback &&
+            onVideoProgress &&
+            onVideoEnded &&
+            onVideoError ? (
             <SyncedExternalVideoPlayer
               embed={embed}
               title={item.title ?? `${provider} video preview`}
@@ -158,7 +239,7 @@ export function ExternalVideoCard({
               onAutoplayMutedFallback={onAutoplayMutedFallback}
               onVideoProgress={onVideoProgress}
               onVideoEnded={onVideoEnded}
-              onVideoError={onVideoError}
+              onVideoError={handleSyncedVideoError}
             />
           ) : (
             <iframe
@@ -169,6 +250,7 @@ export function ExternalVideoCard({
               allowFullScreen
               referrerPolicy="strict-origin-when-cross-origin"
               data-story-interactive="true"
+              onError={handleEmbedError}
             />
           )}
         </div>
@@ -192,9 +274,7 @@ export function ExternalVideoCard({
               className="external-video-close-btn"
               onClick={() => {
                 setIsPlaying(false);
-                if (canSyncPlayback) {
-                  onVideoError?.();
-                }
+                onClosePreview?.();
               }}
               aria-label="Close video preview"
               title="Close preview"
@@ -295,7 +375,17 @@ export function MessageCard({
   compact?: boolean;
   onExternalVideoPlay?: () => void;
 }) {
-  const [failedVideos, setFailedVideos] = useState<Set<number>>(() => new Set());
+  const [failedMediaIndices, setFailedMediaIndices] = useState<Set<number>>(() =>
+    getInitialBrokenMediaIndices(message),
+  );
+  const markFailed = useCallback((idx: number) => {
+    setFailedMediaIndices((prev) => {
+      if (prev.has(idx)) return prev;
+      const next = new Set(prev);
+      next.add(idx);
+      return next;
+    });
+  }, []);
   const reactions = message.reactions ?? [];
   const mediaCountAttr =
     message.mediaItems.length <= 1 ? "1" : message.mediaItems.length === 2 ? "2" : "many";
@@ -336,6 +426,10 @@ export function MessageCard({
       {message.mediaItems.length > 0 && (
         <div className="message-media-list" data-count={mediaCountAttr}>
           {message.mediaItems.map((item, idx) => {
+            if (failedMediaIndices.has(idx)) {
+              return <UnavailableMediaWarning key={`${message.id}-missing-${idx}`} compact />;
+            }
+
             if (item.kind === "external-video") {
               return (
                 <ExternalVideoCard
@@ -343,6 +437,7 @@ export function MessageCard({
                   item={item}
                   compact={compact}
                   onPlay={onExternalVideoPlay}
+                  onEmbedError={() => markFailed(idx)}
                 />
               );
             }
@@ -364,6 +459,7 @@ export function MessageCard({
                     loop
                     muted
                     playsInline
+                    onError={() => markFailed(idx)}
                   />
                 );
               }
@@ -380,13 +476,14 @@ export function MessageCard({
                     className="media-image"
                     src={src}
                     alt={item.filename ?? message.content ?? "Shared picture"}
+                    onError={() => markFailed(idx)}
                   />
                 </a>
               );
             }
 
             if (isVideo) {
-              const playableSrc = failedVideos.has(idx) ? undefined : getPlayableVideoSrc(item);
+              const playableSrc = getPlayableVideoSrc(item);
               if (playableSrc) {
                 return (
                   <video
@@ -396,30 +493,11 @@ export function MessageCard({
                     preload="metadata"
                     src={playableSrc}
                     data-story-interactive="true"
-                    onError={() => {
-                      setFailedVideos((prev) => {
-                        const next = new Set(prev);
-                        next.add(idx);
-                        return next;
-                      });
-                    }}
+                    onError={() => markFailed(idx)}
                   />
                 );
               }
-              return (
-                <div key={`${message.id}-video-${idx}`} className="media-video-placeholder">
-                  <span className="video-play-icon" aria-hidden="true">
-                    ▶
-                  </span>
-                  <div className="video-meta">
-                    <span className="video-filename">{item.filename ?? "video-clip.mp4"}</span>
-                    <span className="video-subtitle">
-                      Video link expired or unavailable — re-run /generate-rewind to refresh, or
-                      open in Discord ↗
-                    </span>
-                  </div>
-                </div>
-              );
+              return <UnavailableMediaWarning key={`${message.id}-video-${idx}`} compact />;
             }
 
             return null;

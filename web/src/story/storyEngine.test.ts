@@ -7,14 +7,18 @@ import {
   computeVideoSequenceProgress,
   formatStoryHash,
   getFirstPlayableCategoryIndex,
+  getInitialBrokenMediaIndices,
   getNextPlayableCategoryIndex,
   getPlayableVideoSrc,
   getPrevPlayableCategoryIndex,
   hasPlayableVideo,
   hasSyncableExternalVideo,
   INTRO_SLIDE_DURATION_MS,
+  isMediaItemStaticallyUnavailable,
   isVideoCategory,
+  MISSING_MEDIA_DURATION_MS,
   parseStoryHash,
+  resolveMediaAvailabilityState,
 } from "./storyEngine.js";
 
 function makeMessage(overrides: Partial<RewindMessage> = {}): RewindMessage {
@@ -371,5 +375,128 @@ describe("storyEngine", () => {
     const youtubeSlide = slides[2];
     expect(twitterSlide?.kind === "ranked-message" && twitterSlide.hasPlayableVideo).toBe(false);
     expect(youtubeSlide?.kind === "ranked-message" && youtubeSlide.hasPlayableVideo).toBe(true);
+  });
+
+  it("detects statically unavailable media items across images, gifv, videos, and external embeds", () => {
+    expect(
+      isMediaItemStaticallyUnavailable({ url: "https://example.invalid/pic.png" }, "picture"),
+    ).toBe(true);
+    expect(
+      isMediaItemStaticallyUnavailable({ url: "https://cdn.example.com/pic.png" }, "picture"),
+    ).toBe(false);
+    expect(
+      isMediaItemStaticallyUnavailable(
+        { url: "https://example.invalid/pic.png", localPath: "./media/pic.png" },
+        "picture",
+      ),
+    ).toBe(false);
+    expect(isMediaItemStaticallyUnavailable({ url: "", kind: "gifv" }, "picture")).toBe(true);
+    expect(
+      isMediaItemStaticallyUnavailable(
+        { url: "https://media.tenor.com/abc/party.mp4", kind: "gifv" },
+        "picture",
+      ),
+    ).toBe(false);
+    expect(
+      isMediaItemStaticallyUnavailable({ url: "https://example.invalid/v.mp4" }, "video"),
+    ).toBe(true);
+    expect(
+      isMediaItemStaticallyUnavailable(
+        { url: "https://x.com/jack/status/20", kind: "external-video" },
+        "video",
+      ),
+    ).toBe(false);
+    expect(
+      isMediaItemStaticallyUnavailable(
+        { url: "https://unknown.example.com/clip", kind: "external-video" },
+        "video",
+      ),
+    ).toBe(true);
+    expect(
+      isMediaItemStaticallyUnavailable(
+        {
+          url: "https://vm.tiktok.com/ZM8abc123/",
+          kind: "external-video",
+          thumbnailUrl: "https://cdn.example.com/thumb.jpg",
+        },
+        "video",
+      ),
+    ).toBe(false);
+  });
+
+  it("resolves media availability state for single, all-missing, and partial-missing slides", () => {
+    expect(resolveMediaAvailabilityState(1, 0)).toEqual({
+      allMissing: false,
+      someMissing: false,
+      autoAdvanceDurationMs: undefined,
+    });
+    expect(resolveMediaAvailabilityState(1, 1)).toEqual({
+      allMissing: true,
+      someMissing: false,
+      autoAdvanceDurationMs: MISSING_MEDIA_DURATION_MS,
+    });
+    expect(resolveMediaAvailabilityState(3, 3)).toEqual({
+      allMissing: true,
+      someMissing: false,
+      autoAdvanceDurationMs: MISSING_MEDIA_DURATION_MS,
+    });
+    expect(resolveMediaAvailabilityState(3, 1)).toEqual({
+      allMissing: false,
+      someMissing: true,
+      autoAdvanceDurationMs: undefined,
+    });
+  });
+
+  it("uses 3-second auto-advance when all attachments are statically unavailable, and normal duration when only some are missing", () => {
+    const singleMissing = makeMessage({
+      id: "m-single-missing",
+      mediaType: "picture",
+      mediaItems: [{ url: "https://example.invalid/missing.png" }],
+    });
+    const allMissing = makeMessage({
+      id: "m-all-missing",
+      mediaType: "video",
+      mediaItems: [
+        { url: "https://example.invalid/v1.mp4" },
+        { url: "https://example.invalid/v2.mp4" },
+      ],
+    });
+    const partialMissing = makeMessage({
+      id: "m-partial-missing",
+      mediaType: "picture",
+      mediaItems: [
+        { url: "https://example.invalid/missing.png" },
+        { url: "https://cdn.example.com/ok.png" },
+      ],
+    });
+
+    expect(Array.from(getInitialBrokenMediaIndices(singleMissing))).toEqual([0]);
+    expect(Array.from(getInitialBrokenMediaIndices(allMissing))).toEqual([0, 1]);
+    expect(Array.from(getInitialBrokenMediaIndices(partialMissing))).toEqual([0]);
+
+    const category: CategoryResult = {
+      id: "top-pictures",
+      title: "Top Pictures",
+      description: "",
+      kind: "ranked-messages",
+      items: [
+        { rank: 1, message: singleMissing },
+        { rank: 2, message: allMissing },
+        { rank: 3, message: partialMissing },
+      ],
+    };
+
+    const slides = buildCategorySlides(category);
+    // Slides are reversed: [intro, partialMissing, allMissing, singleMissing]
+    const partialSlide = slides[1];
+    const allMissingSlide = slides[2];
+    const singleMissingSlide = slides[3];
+
+    expect(partialSlide?.durationMs).toBe(6000);
+    expect(allMissingSlide?.durationMs).toBe(MISSING_MEDIA_DURATION_MS);
+    expect(allMissingSlide?.kind === "ranked-message" && allMissingSlide.hasPlayableVideo).toBe(
+      false,
+    );
+    expect(singleMissingSlide?.durationMs).toBe(MISSING_MEDIA_DURATION_MS);
   });
 });

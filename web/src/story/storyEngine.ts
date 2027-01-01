@@ -54,6 +54,7 @@ export interface CategoryDisplayMeta {
 export const INTRO_SLIDE_DURATION_MS = 2500;
 export const EMPTY_SLIDE_DURATION_MS = 4000;
 export const VIDEO_FALLBACK_DURATION_MS = 7000;
+export const MISSING_MEDIA_DURATION_MS = 3000;
 
 function countWords(text: string): number {
   const trimmed = text.trim();
@@ -75,6 +76,31 @@ export function computePictureDurationMs(caption: string): number {
   return Math.min(8000, 6000 + (words - 25) * 60);
 }
 
+export function getUsableMediaUrl(rawUrl: string | undefined): string | undefined {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  if (trimmed.startsWith("/") || trimmed.startsWith("./") || trimmed.startsWith("../")) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return undefined;
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === "example.invalid" || host.endsWith(".invalid")) {
+      return undefined;
+    }
+    return trimmed;
+  } catch {
+    return undefined;
+  }
+}
+
 export function getPlayableVideoSrc(item: MediaItem): string | undefined {
   if (item.kind === "external-video" || item.kind === "gifv") {
     return undefined;
@@ -85,28 +111,75 @@ export function getPlayableVideoSrc(item: MediaItem): string | undefined {
     return localPath;
   }
 
-  const rawUrl = item.url?.trim();
-  if (!rawUrl) {
-    return undefined;
+  return getUsableMediaUrl(item.url);
+}
+
+export function isMediaItemStaticallyUnavailable(
+  item: MediaItem,
+  mediaType: RewindMessage["mediaType"],
+): boolean {
+  if (item.kind === "external-video") {
+    const href = item.externalUrl ?? item.url;
+    if (!getUsableMediaUrl(href)) {
+      return true;
+    }
+    if (resolveExternalVideoEmbed(href)) {
+      return false;
+    }
+    return !getUsableMediaUrl(item.thumbnailLocalPath ?? item.thumbnailUrl);
   }
 
-  if (rawUrl.startsWith("/") || rawUrl.startsWith("./") || rawUrl.startsWith("../")) {
-    return rawUrl;
+  if (item.kind === "gifv") {
+    return !getUsableMediaUrl(item.localPath ?? item.url);
   }
 
-  try {
-    const parsed = new URL(rawUrl);
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return undefined;
-    }
-    const host = parsed.hostname.toLowerCase();
-    if (host === "example.invalid" || host.endsWith(".invalid")) {
-      return undefined;
-    }
-    return rawUrl;
-  } catch {
-    return undefined;
+  const kind = classifyMediaItem(item);
+  if (kind === "picture" || (kind === "other" && mediaType === "picture")) {
+    return !getUsableMediaUrl(item.localPath ?? item.url);
   }
+
+  if (kind === "video" || (kind === "other" && mediaType === "video")) {
+    return !getPlayableVideoSrc(item);
+  }
+
+  return true;
+}
+
+export function getInitialBrokenMediaIndices(message: RewindMessage): Set<number> {
+  const broken = new Set<number>();
+  if (
+    (message.mediaType !== "picture" && message.mediaType !== "video") ||
+    message.mediaItems.length === 0
+  ) {
+    return broken;
+  }
+
+  message.mediaItems.forEach((item, idx) => {
+    if (isMediaItemStaticallyUnavailable(item, message.mediaType)) {
+      broken.add(idx);
+    }
+  });
+
+  return broken;
+}
+
+export interface MediaAvailabilityState {
+  allMissing: boolean;
+  someMissing: boolean;
+  autoAdvanceDurationMs: number | undefined;
+}
+
+export function resolveMediaAvailabilityState(
+  totalItems: number,
+  brokenCount: number,
+): MediaAvailabilityState {
+  const allMissing = totalItems > 0 && brokenCount >= totalItems;
+  const someMissing = brokenCount > 0 && brokenCount < totalItems;
+  return {
+    allMissing,
+    someMissing,
+    autoAdvanceDurationMs: allMissing ? MISSING_MEDIA_DURATION_MS : undefined,
+  };
 }
 
 export function hasPlayableVideo(message: RewindMessage): boolean {
@@ -181,10 +254,19 @@ export function buildCategorySlides(category: CategoryResult): StorySlide[] {
     const itemSlides: StorySlide[] = reversed.map((item) => {
       const { message } = item;
       const isVideo = message.mediaType === "video";
+      const isMediaMessage =
+        (message.mediaType === "picture" || message.mediaType === "video") &&
+        message.mediaItems.length > 0;
+      const allStaticallyUnavailable =
+        isMediaMessage && getInitialBrokenMediaIndices(message).size >= message.mediaItems.length;
       const hasPlayable =
-        isVideo && (hasPlayableVideo(message) || hasSyncableExternalVideo(message));
+        !allStaticallyUnavailable &&
+        isVideo &&
+        (hasPlayableVideo(message) || hasSyncableExternalVideo(message));
       let durationMs: number;
-      if (isVideo) {
+      if (allStaticallyUnavailable) {
+        durationMs = MISSING_MEDIA_DURATION_MS;
+      } else if (isVideo) {
         durationMs = VIDEO_FALLBACK_DURATION_MS;
       } else if (message.mediaType === "picture") {
         durationMs = computePictureDurationMs(message.content);

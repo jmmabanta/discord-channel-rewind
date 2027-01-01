@@ -7,6 +7,7 @@ import {
   getNextPlayableCategoryIndex,
   getPrevPlayableCategoryIndex,
   isVideoCategory,
+  MISSING_MEDIA_DURATION_MS,
   type StorySlide,
 } from "../story/storyEngine";
 import { computeAdaptiveDeltaMs, preloadSlideAssets } from "../story/slidePreloader";
@@ -58,6 +59,7 @@ export function StoryViewer({
   const [volume, setVolume] = useState(1);
   const lastNonZeroVolumeRef = useRef(1);
   const [videoFallbackActive, setVideoFallbackActive] = useState(false);
+  const [allMediaUnavailable, setAllMediaUnavailable] = useState(false);
   const [showEndScreen, setShowEndScreen] = useState(false);
   const [isTabHidden, setIsTabHidden] = useState(() =>
     typeof document !== "undefined" ? document.hidden : false,
@@ -70,6 +72,7 @@ export function StoryViewer({
     setProgress(0);
     setShowEndScreen(false);
     setVideoFallbackActive(false);
+    setAllMediaUnavailable(false);
     setIsPaused(false);
   }, [initialIndex, mode]);
 
@@ -107,12 +110,14 @@ export function StoryViewer({
 
   const isVideoControlled =
     Boolean(currentSlide?.kind === "ranked-message" && currentSlide.hasPlayableVideo) &&
-    !videoFallbackActive;
+    !videoFallbackActive &&
+    !allMediaUnavailable;
 
   const effectivelyPaused = isPaused || isHolding || isTabHidden || showEndScreen;
 
   const goNext = useCallback(() => {
     setVideoFallbackActive(false);
+    setAllMediaUnavailable(false);
     if (showEndScreen) {
       return;
     }
@@ -139,6 +144,7 @@ export function StoryViewer({
 
   const goPrev = useCallback(() => {
     setVideoFallbackActive(false);
+    setAllMediaUnavailable(false);
     if (showEndScreen) {
       setShowEndScreen(false);
       setProgress(0);
@@ -169,6 +175,7 @@ export function StoryViewer({
   const jumpToSlide = useCallback((targetIndex: number) => {
     setShowEndScreen(false);
     setVideoFallbackActive(false);
+    setAllMediaUnavailable(false);
     setSlideIndex(targetIndex);
     setProgress(0);
   }, []);
@@ -176,6 +183,7 @@ export function StoryViewer({
   const handleReplay = useCallback(() => {
     setShowEndScreen(false);
     setVideoFallbackActive(false);
+    setAllMediaUnavailable(false);
     setIsPaused(false);
     if (mode === "play-all") {
       const firstIdx = getFirstPlayableCategoryIndex(categories);
@@ -291,14 +299,16 @@ export function StoryViewer({
 
   useEffect(() => {
     elapsedRef.current = 0;
-  }, [categoryIndex, slideIndex, videoFallbackActive]);
+  }, [categoryIndex, slideIndex, videoFallbackActive, allMediaUnavailable]);
 
   useEffect(() => {
     if (!currentSlide || effectivelyPaused || isVideoControlled) {
       return;
     }
 
-    const durationMs = Math.max(1000, currentSlide.durationMs);
+    const durationMs = allMediaUnavailable
+      ? MISSING_MEDIA_DURATION_MS
+      : Math.max(1000, currentSlide.durationMs);
     let rafId = 0;
     let lastTime = performance.now();
 
@@ -320,7 +330,7 @@ export function StoryViewer({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [currentSlide, effectivelyPaused, goNext, isVideoControlled]);
+  }, [allMediaUnavailable, currentSlide, effectivelyPaused, goNext, isVideoControlled]);
 
   // Pointer hold-to-pause and left/right tap zones
   const holdTimerRef = useRef<number | null>(null);
@@ -390,6 +400,11 @@ export function StoryViewer({
 
   const handleVideoError = useCallback(() => {
     setVideoFallbackActive(true);
+  }, []);
+
+  const handleAllMediaUnavailable = useCallback(() => {
+    setAllMediaUnavailable(true);
+    setProgress(0);
   }, []);
 
   const handleVideoEnded = useCallback(() => {
@@ -531,6 +546,7 @@ export function StoryViewer({
             onVideoProgress={handleVideoProgress}
             onVideoEnded={handleVideoEnded}
             onVideoError={handleVideoError}
+            onAllMediaUnavailable={handleAllMediaUnavailable}
             onVideoSelect={handleVideoSelect}
             onTogglePause={handleTogglePause}
             onExternalVideoPlay={handleExternalVideoPlay}
