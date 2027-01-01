@@ -387,7 +387,7 @@ function buildSenderSpotlightCategory(
   id: string,
   title: string,
   description: string,
-  senderLimit = 3,
+  senderLimit = 5,
   highlightsPerSender = 6,
 ): CategoryDefinition {
   return {
@@ -609,9 +609,9 @@ export function createDefaultRegistry(): CategoryRegistry {
     .register(
       buildSenderSpotlightCategory(
         "top-prolific-senders",
-        "Top 3 Most Prolific Senders",
-        "The 3 most active members and their top 6 most-reacted messages.",
-        3,
+        "Top 5 Most Prolific Senders",
+        "The 5 most active members and their top 6 most-reacted messages.",
+        5,
         6,
       ),
     )

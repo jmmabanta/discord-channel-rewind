@@ -66,7 +66,7 @@ describe("storyEngine", () => {
   it("builds sender-spotlight slides in countdown order", () => {
     const category: CategoryResult = {
       id: "top-prolific-senders",
-      title: "Top 3 Most Prolific Senders",
+      title: "Top 5 Most Prolific Senders",
       description: "Most active members",
       kind: "sender-spotlight",
       items: [

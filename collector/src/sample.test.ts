@@ -145,7 +145,13 @@ describe("createSampleMessages", () => {
     expect(topEmotes?.kind).toBe("emote-spotlight");
 
     if (topSenders?.kind === "sender-spotlight") {
-      expect(topSenders.items.map((sender) => sender.authorName)).toEqual(["Alex", "Maya", "Sam"]);
+      expect(topSenders.items.map((sender) => sender.authorName)).toEqual([
+        "Alex",
+        "Maya",
+        "Sam",
+        "Priya",
+        "Jordan",
+      ]);
       for (const sender of topSenders.items) {
         expect(sender.highlights.length).toBeGreaterThanOrEqual(1);
         expect(sender.highlights.length).toBeLessThanOrEqual(6);

@@ -315,6 +315,49 @@ describe("CategoryRegistry", () => {
       ]);
     }
   });
+
+  it("caps top-prolific-senders at the top 5 most active senders ordered by message count then oldest", () => {
+    const authors = [
+      { id: "u1", name: "Alice", count: 6, ts: "2026-01-01T00:00:00.000Z" },
+      { id: "u2", name: "Bob", count: 5, ts: "2026-01-02T00:00:00.000Z" },
+      { id: "u3", name: "Carol", count: 4, ts: "2026-01-03T00:00:00.000Z" },
+      { id: "u4", name: "Dave", count: 3, ts: "2026-01-04T00:00:00.000Z" },
+      { id: "u5", name: "Eve", count: 2, ts: "2026-01-05T00:00:00.000Z" },
+      { id: "u6", name: "Frank", count: 2, ts: "2026-01-06T00:00:00.000Z" },
+      { id: "u7", name: "Grace", count: 1, ts: "2026-01-07T00:00:00.000Z" },
+    ];
+    const messages: RewindMessage[] = authors.flatMap((author) =>
+      Array.from({ length: author.count }, (_, idx) =>
+        makeMessage({
+          id: `${author.id}-${idx + 1}`,
+          authorId: author.id,
+          authorName: author.name,
+          timestamp: author.ts,
+        }),
+      ),
+    );
+
+    const snapshot = buildRewindSnapshot(
+      messages,
+      { year: 2026, timezone: "UTC", channelName: "general" },
+      createDefaultRegistry(),
+    );
+
+    const topSenders = snapshot.categories.find((c) => c.id === "top-prolific-senders");
+
+    expect(topSenders?.title).toBe("Top 5 Most Prolific Senders");
+    expect(topSenders?.kind).toBe("sender-spotlight");
+    if (topSenders?.kind === "sender-spotlight") {
+      expect(topSenders.items).toHaveLength(5);
+      expect(topSenders.items.map((item) => ({ rank: item.rank, name: item.authorName }))).toEqual([
+        { rank: 1, name: "Alice" },
+        { rank: 2, name: "Bob" },
+        { rank: 3, name: "Carol" },
+        { rank: 4, name: "Dave" },
+        { rank: 5, name: "Eve" },
+      ]);
+    }
+  });
 });
 
 describe("top-emotes category", () => {
