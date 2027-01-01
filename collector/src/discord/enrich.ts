@@ -6,6 +6,7 @@ import {
   classifyMediaItem,
   type CustomEmojiAsset,
   type ResolvedMentions,
+  type RewindContextMessage,
   type RewindMessage,
   type RewindSnapshot,
 } from "@rewind/core";
@@ -41,6 +42,12 @@ function collectWinningMessages(snapshot: RewindSnapshot): RewindMessage[] {
     }
   }
   return list;
+}
+
+function getContextMessages(msg: RewindMessage): RewindContextMessage[] {
+  return [msg.context?.before, msg.context?.after].filter((c): c is RewindContextMessage =>
+    Boolean(c),
+  );
 }
 
 function inferExtension(url: string, contentType?: string, fallback = "bin"): string {
@@ -281,6 +288,12 @@ export async function enrichAndDownloadWinningSnapshot(
           }
           if (fetchInfo.needsReplyBackfill || fetchInfo.needsReplyThumbRefresh) {
             msg.replyTo = extractedReply;
+            if (fetchInfo.needsReplyBackfill && extractedReply && msg.context?.before) {
+              delete msg.context.before;
+              if (!msg.context.after) {
+                delete msg.context;
+              }
+            }
           }
         }
       } catch {
@@ -355,6 +368,10 @@ export async function enrichAndDownloadWinningSnapshot(
         scanContentTokens(msg.replyTo.content);
       }
     }
+    for (const ctx of getContextMessages(msg)) {
+      userIds.add(ctx.authorId);
+      scanContentTokens(ctx.content);
+    }
     for (const reaction of msg.reactions ?? []) {
       if (reaction.emojiId && !customEmojisMap[reaction.emojiId]) {
         const animated = Boolean(reaction.animated);
@@ -384,6 +401,11 @@ export async function enrichAndDownloadWinningSnapshot(
         resolvedMentions.users[msg.replyTo.authorId] = msg.replyTo.authorName;
       }
     }
+    for (const ctx of getContextMessages(msg)) {
+      if (!resolvedMentions.users[ctx.authorId]) {
+        resolvedMentions.users[ctx.authorId] = ctx.authorName;
+      }
+    }
   }
 
   const preferredAvatars = new Map<string, string>();
@@ -394,6 +416,11 @@ export async function enrichAndDownloadWinningSnapshot(
     if (msg.replyTo?.status === "ok" && msg.replyTo.authorId && msg.replyTo.authorAvatarUrl) {
       if (!preferredAvatars.has(msg.replyTo.authorId)) {
         preferredAvatars.set(msg.replyTo.authorId, msg.replyTo.authorAvatarUrl);
+      }
+    }
+    for (const ctx of getContextMessages(msg)) {
+      if (ctx.authorAvatarUrl && !preferredAvatars.has(ctx.authorId)) {
+        preferredAvatars.set(ctx.authorId, ctx.authorAvatarUrl);
       }
     }
   }
@@ -476,6 +503,12 @@ export async function enrichAndDownloadWinningSnapshot(
           msg.replyTo.authorName = resolvedReplyAuthor;
         }
       }
+      for (const ctx of getContextMessages(msg)) {
+        const resolvedCtxAuthor = resolvedMentions.users[ctx.authorId];
+        if (resolvedCtxAuthor) {
+          ctx.authorName = resolvedCtxAuthor;
+        }
+      }
     }
     for (const cat of snapshot.categories) {
       if (cat.kind === "sender-spotlight") {
@@ -519,6 +552,12 @@ export async function enrichAndDownloadWinningSnapshot(
       const localReplyAvatar = downloadedAvatars.get(msg.replyTo.authorId);
       if (localReplyAvatar) {
         msg.replyTo.authorAvatarUrl = localReplyAvatar;
+      }
+    }
+    for (const ctx of getContextMessages(msg)) {
+      const localCtxAvatar = downloadedAvatars.get(ctx.authorId);
+      if (localCtxAvatar) {
+        ctx.authorAvatarUrl = localCtxAvatar;
       }
     }
   }

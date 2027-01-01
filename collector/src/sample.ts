@@ -155,12 +155,14 @@ function makeSoundVideoItem(key: keyof typeof SOUND_VIDEO_URLS, filename: string
 }
 
 /**
- * Generates a realistic 35-message sample dataset across 6 authors
- * (Alex: 12, Maya: 9, Sam: 7, Priya: 4, Jordan: 2, Casey: 1)
- * covering 12 text messages, 10 picture messages (including 2-, 3-, and 4-photo posts),
- * 10 video messages (including 2- and 3-video posts using Mixkit stock clips and
- * public sample clips with audio tracks), and 3 mixed photo+video messages ranked
- * into both Top Pictures and Top Videos.
+ * Generates a realistic 44-message sample dataset across 6 authors
+ * (Alex: 13, Maya: 10, Sam: 7, Priya: 6, Jordan: 5, Casey: 3)
+ * covering 12 ranked text messages, 10 ranked picture messages (including 2-, 3-,
+ * and 4-photo posts), 10 video messages (including 2- and 3-video posts using Mixkit
+ * stock clips and public sample clips with audio tracks), 3 mixed photo+video messages
+ * ranked into both Top Pictures and Top Videos, and 9 zero-reaction neighboring messages
+ * demonstrating before/after conversation context (including long clamping, media-with-caption,
+ * pure media skipping, reply-before suppression, and same-author setup).
  */
 export function createSampleMessages(year: number): RewindMessage[] {
   return [
@@ -671,6 +673,82 @@ export function createSampleMessages(year: number): RewindMessage[] {
         makeSoundVideoItem("bunny", "coastal-drive-1.mp4"),
         makeSoundVideoItem("oceans", "coastal-drive-2.mp4"),
       ],
+    }),
+
+    // --- 9 Zero-Reaction Neighboring Messages (showcase conversation context) ---
+    // Around 1001 (Alex, Mar 14 18:30): long before message (clamping) + after message
+    makeSampleMessage({
+      id: "5001",
+      author: AUTHORS.jordan,
+      content:
+        "Wait — did we actually deploy the payment worker and migration script right before signing off for the weekend, or am I reading the release thread completely wrong? Please tell me someone checked the pager duty dashboard before closing their laptop.",
+      timestamp: `${year}-03-14T18:28:00.000Z`,
+      reactions: [],
+    }),
+    makeSampleMessage({
+      id: "5002",
+      author: AUTHORS.maya,
+      content: "Do NOT jinx it. Close Slack, close Discord, and enjoy the quiet while it lasts.",
+      timestamp: `${year}-03-14T18:31:00.000Z`,
+      reactions: [],
+    }),
+    // Around 1002 (Maya, Feb 09 16:12): media-with-caption before + pure image-only skipped + after text
+    makeSampleMessage({
+      id: "5003",
+      author: AUTHORS.priya,
+      content:
+        "Just reorganized my entire desk with three new apps and a color-coded kanban board.",
+      timestamp: `${year}-02-09T16:08:00.000Z`,
+      reactions: [],
+      mediaType: "picture",
+      mediaItems: [makePicsumItem("rewind-sticky-setup", 800, 600, "sticky-setup.jpg")],
+    }),
+    makeSampleMessage({
+      id: "5004",
+      author: AUTHORS.jordan,
+      content: "",
+      timestamp: `${year}-02-09T16:13:00.000Z`,
+      reactions: [],
+      mediaType: "picture",
+      mediaItems: [makePicsumItem("rewind-monitor-notes", 640, 480, "monitor-notes.jpg")],
+    }),
+    makeSampleMessage({
+      id: "5005",
+      author: AUTHORS.casey,
+      content: "Honestly the neon yellow ones never crash or ask for a subscription.",
+      timestamp: `${year}-02-09T16:15:00.000Z`,
+      reactions: [],
+    }),
+    // Around 1003 (Sam, May 19 21:44, replyTo 1001): before MUST be skipped; after MUST appear
+    makeSampleMessage({
+      id: "5006",
+      author: AUTHORS.priya,
+      content: "Did you figure out why the hot reload wasn't picking up your CSS change?",
+      timestamp: `${year}-05-19T21:42:00.000Z`,
+      reactions: [],
+    }),
+    makeSampleMessage({
+      id: "5007",
+      author: AUTHORS.casey,
+      content: "We have all been there. The git diff of shame hits different.",
+      timestamp: `${year}-05-19T21:46:00.000Z`,
+      reactions: [],
+    }),
+    // Around 1005 (Alex, Jun 28 20:15): same-author before setup + colleague after
+    makeSampleMessage({
+      id: "5008",
+      author: AUTHORS.alex,
+      content:
+        "Scroll back up to March if you want a laugh — half of this channel is sourdough and desk photos now.",
+      timestamp: `${year}-06-28T20:14:00.000Z`,
+      reactions: [],
+    }),
+    makeSampleMessage({
+      id: "5009",
+      author: AUTHORS.jordan,
+      content: "Technically sourdough debugging is still debugging.",
+      timestamp: `${year}-06-28T20:20:00.000Z`,
+      reactions: [],
     }),
   ];
 }

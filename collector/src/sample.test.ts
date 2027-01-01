@@ -75,6 +75,32 @@ describe("createSampleMessages", () => {
       for (const entry of topMessages.items) {
         expect(entry.message.mediaItems).toHaveLength(0);
       }
+
+      const byId = new Map(topMessages.items.map((entry) => [entry.message.id, entry.message]));
+      // Both before and after context (with long before message)
+      expect(byId.get("1001")?.context?.before?.id).toBe("5001");
+      expect(byId.get("1001")?.context?.after?.id).toBe("5002");
+
+      // Media-with-caption before carries mediaKind: "image", and pure image-only 5004 is skipped for after
+      expect(byId.get("1002")?.context?.before).toMatchObject({
+        id: "5003",
+        mediaKind: "image",
+      });
+      expect(byId.get("1002")?.context?.after?.id).toBe("5005");
+
+      // Reply 1003 skips before context (5006) while keeping after context (5007)
+      expect(byId.get("1003")?.replyTo?.status).toBe("ok");
+      expect(byId.get("1003")?.context?.before).toBeUndefined();
+      expect(byId.get("1003")?.context?.after?.id).toBe("5007");
+
+      // Same-author before setup + colleague after
+      expect(byId.get("1005")?.context?.before?.id).toBe("5008");
+      expect(byId.get("1005")?.context?.before?.authorId).toBe(byId.get("1005")?.authorId);
+      expect(byId.get("1005")?.context?.after?.id).toBe("5009");
+
+      // Standalone messages without nearby neighbors have no context
+      expect(byId.get("1004")?.context).toBeUndefined();
+      expect(byId.get("1009")?.context).toBeUndefined();
     }
 
     expect(topPictures?.kind).toBe("ranked-messages");
@@ -119,6 +145,7 @@ describe("createSampleMessages", () => {
     expect(topEmotes?.kind).toBe("emote-spotlight");
 
     if (topSenders?.kind === "sender-spotlight") {
+      expect(topSenders.items.map((sender) => sender.authorName)).toEqual(["Alex", "Maya", "Sam"]);
       const mixedHighlight = topSenders.items
         .flatMap((sender) => sender.highlights)
         .find((msg) => msg.id === "4001");
@@ -129,6 +156,17 @@ describe("createSampleMessages", () => {
       expect(mixedHighlight?.mediaItems.some((item) => classifyMediaItem(item) === "video")).toBe(
         true,
       );
+
+      for (const msg of topSenders.items.flatMap((sender) => sender.highlights)) {
+        if (msg.mediaItems.length > 0) {
+          expect(msg.context).toBeUndefined();
+        }
+      }
+      expect(
+        topSenders.items
+          .flatMap((sender) => sender.highlights)
+          .some((msg) => msg.mediaItems.length === 0 && Boolean(msg.context)),
+      ).toBe(true);
     }
 
     if (topEmotes?.kind === "emote-spotlight") {
@@ -155,8 +193,17 @@ describe("createSampleMessages", () => {
           expect(reaction).toBeDefined();
           expect(reaction!.count).toBeLessThanOrEqual(prevCount);
           prevCount = reaction!.count;
+
+          if (msg.mediaItems.length > 0) {
+            expect(msg.context).toBeUndefined();
+          }
         }
       }
+      expect(
+        topEmotes.items
+          .flatMap((emote) => emote.highlights)
+          .some((msg) => msg.mediaItems.length === 0 && Boolean(msg.context)),
+      ).toBe(true);
     }
   });
 });
