@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "pnpm --filter @rewind/web dev",
     "collect": "pnpm --filter @rewind/collector start",
+    "check:bot": "pnpm --filter @rewind/collector start -- --check",
+    "bot": "pnpm --filter @rewind/bot start",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "lint": "eslint .",
