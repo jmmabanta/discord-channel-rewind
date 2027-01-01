@@ -945,6 +945,8 @@ body,
   line-height: 1.45;
   max-height: 4.5rem;
   overflow-y: auto;
+  /* Scroll containers reset touch-action; keep horizontal swipes for slide navigation */
+  touch-action: pan-y pinch-zoom;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -1051,6 +1053,8 @@ body,
   display: flex;
   align-items: center;
   overflow-y: auto;
+  /* Scroll containers reset touch-action; keep horizontal swipes for slide navigation */
+  touch-action: pan-y pinch-zoom;
   min-height: 0;
   padding: 0.5rem 0.25rem;
 }
@@ -1108,6 +1112,8 @@ body,
   max-width: 80vw;
   max-height: 82dvh;
   overflow-y: auto;
+  /* Scroll containers reset touch-action; keep horizontal swipes for slide navigation */
+  touch-action: pan-y pinch-zoom;
   background: rgba(15, 18, 28, 0.74);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 22px;

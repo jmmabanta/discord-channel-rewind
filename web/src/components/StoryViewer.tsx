@@ -34,6 +34,18 @@ function isInteractiveTarget(target: EventTarget | null): boolean {
   return Boolean(target.closest("[data-story-interactive], a, button, video, iframe, input"));
 }
 
+/** Targets whose own horizontal drag behavior must win over slide swiping. */
+function isSwipeBlockedTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) {
+    return false;
+  }
+  if (target.closest("input, textarea, select, iframe")) {
+    return true;
+  }
+  const codeBlock = target.closest(".discord-code-block");
+  return codeBlock !== null && codeBlock.scrollWidth > codeBlock.clientWidth;
+}
+
 export function StoryViewer({
   year,
   categories,
@@ -338,6 +350,11 @@ export function StoryViewer({
   const pointerDownRef = useRef(false);
   const didHoldRef = useRef(false);
   const pointerStartRef = useRef({ x: 0, y: 0 });
+  // Gestures starting on interactive content (video cells, sender cards, links) may still
+  // swipe, but taps and holds there belong to that content, not the slideshow.
+  const pointerOnInteractiveRef = useRef(false);
+  const suppressClickRef = useRef(false);
+  const suppressClickTimerRef = useRef<number | null>(null);
 
   const clearHoldTimer = useCallback(() => {
     if (holdTimerRef.current !== null) {
@@ -346,16 +363,30 @@ export function StoryViewer({
     }
   }, []);
 
+  const clearSuppressClick = useCallback(() => {
+    suppressClickRef.current = false;
+    if (suppressClickTimerRef.current !== null) {
+      window.clearTimeout(suppressClickTimerRef.current);
+      suppressClickTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => clearHoldTimer, [clearHoldTimer]);
+  useEffect(() => clearSuppressClick, [clearSuppressClick]);
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || showEndScreen || isInteractiveTarget(event.target)) {
+    if (event.button !== 0 || showEndScreen || isSwipeBlockedTarget(event.target)) {
       return;
     }
+    clearSuppressClick();
     pointerDownRef.current = true;
     didHoldRef.current = false;
     pointerStartRef.current = { x: event.clientX, y: event.clientY };
+    pointerOnInteractiveRef.current = isInteractiveTarget(event.target);
     clearHoldTimer();
+    if (pointerOnInteractiveRef.current) {
+      return;
+    }
     holdTimerRef.current = window.setTimeout(() => {
       didHoldRef.current = true;
       setIsHolding(true);
@@ -392,15 +423,19 @@ export function StoryViewer({
       setIsHolding(false);
     }
 
-    if (gesture === "swipe-next") {
-      goNext();
+    if (gesture === "swipe-next" || gesture === "swipe-prev") {
+      // Swallow the click some browsers fire after a drag so the swiped-over
+      // element (e.g. a video cell or link) doesn't also react to it.
+      suppressClickRef.current = true;
+      suppressClickTimerRef.current = window.setTimeout(clearSuppressClick, 500);
+      if (gesture === "swipe-next") {
+        goNext();
+      } else {
+        goPrev();
+      }
       return;
     }
-    if (gesture === "swipe-prev") {
-      goPrev();
-      return;
-    }
-    if (gesture === "drag" || wasHolding) {
+    if (gesture === "drag" || wasHolding || pointerOnInteractiveRef.current) {
       return;
     }
 
@@ -410,6 +445,14 @@ export function StoryViewer({
       goPrev();
     } else {
       goNext();
+    }
+  }
+
+  function handleClickCapture(event: React.MouseEvent<HTMLDivElement>) {
+    if (suppressClickRef.current) {
+      event.preventDefault();
+      event.stopPropagation();
+      clearSuppressClick();
     }
   }
 
@@ -485,6 +528,7 @@ export function StoryViewer({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
+      onClickCapture={handleClickCapture}
     >
       {/* Top HUD */}
       <header className="story-hud-top">
