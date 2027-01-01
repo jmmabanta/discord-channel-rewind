@@ -182,7 +182,7 @@ async function handleGenerateRewind(
     const { snapshot, url, warnings } = result;
     const embed = new EmbedBuilder()
       .setTitle(`#${snapshot.channelName} — ${snapshot.year} Rewind`)
-      .setDescription(`Open your unlisted Rewind:\n**${url}**`)
+      .setDescription(`Open your Rewind:\n**${url}**`)
       .setColor(0x5865f2)
       .addFields(
         { name: "Messages", value: snapshot.stats.totalMessages.toLocaleString(), inline: true },

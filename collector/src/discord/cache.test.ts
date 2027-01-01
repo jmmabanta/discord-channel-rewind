@@ -44,7 +44,7 @@ function makeMsg(id: string, timestamp: string, reactionCount = 1): RewindMessag
 }
 
 describe("cache persistence", () => {
-  it("persists stable unlisted tokens per channel and year", async () => {
+  it("persists stable tokens per channel and year", async () => {
     const cacheDir = await makeTempDir();
     const token1 = await getOrCreateRewindToken(cacheDir, "123", 2026);
     const token2 = await getOrCreateRewindToken(cacheDir, "123", 2026);

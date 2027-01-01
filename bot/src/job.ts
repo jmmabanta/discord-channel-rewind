@@ -108,7 +108,7 @@ async function main(): Promise<void> {
       embeds: [
         {
           title: `#${snapshot.channelName} — ${snapshot.year} Rewind`,
-          description: `Open your unlisted Rewind:\n**${url}**`,
+          description: `Open your Rewind:\n**${url}**`,
           color: 0x5865f2,
           fields: [
             {

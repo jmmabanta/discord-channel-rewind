@@ -27,7 +27,7 @@ export function parseRewindToken(search: string): ParsedRewindToken {
 }
 
 type LoadState =
-  | { status: "unlisted-landing" }
+  | { status: "landing" }
   | { status: "loading"; token: string }
   | { status: "ready"; snapshot: RewindSnapshot }
   | { status: "error"; error: string; token?: string };
@@ -36,7 +36,7 @@ export function App() {
   const [state, setState] = useState<LoadState>(() => {
     const parsed = parseRewindToken(window.location.search);
     if (parsed.status === "missing") {
-      return { status: "unlisted-landing" };
+      return { status: "landing" };
     }
     if (parsed.status === "invalid") {
       return {
@@ -123,19 +123,18 @@ export function App() {
     navigate({ view: "picker" });
   }, [navigate]);
 
-  if (state.status === "unlisted-landing") {
+  if (state.status === "landing") {
     return (
       <main className="app-shell">
-        <section className="status-card unlisted-landing-card">
-          <span className="channel-badge">Unlisted Channel Rewind</span>
+        <section className="status-card landing-card">
+          <span className="channel-badge">Channel Rewind</span>
           <h1>Discord Channel Rewind</h1>
           <p>
-            Every channel Rewind lives at its own direct unlisted link. Run{" "}
-            <code>/generate-rewind</code> inside any Discord text channel where the bot is active to
-            get that channel&apos;s link.
+            Every channel Rewind lives at its own direct link. Run <code>/generate-rewind</code>{" "}
+            inside any Discord text channel where the bot is active to get that channel&apos;s link.
           </p>
           {(IS_LOCAL_SAMPLE_MODE || BOT_INVITE_URL) && (
-            <div className="unlisted-landing-actions">
+            <div className="landing-actions">
               {IS_LOCAL_SAMPLE_MODE && (
                 <a className="sample-rewind-btn" href="?r=sample">
                   Open Sample Rewind
@@ -188,8 +187,8 @@ export function App() {
           <h1>Rewind Not Found</h1>
           <p>{state.error}</p>
           <p className="status-hint">
-            Double-check your unlisted link or run <code>/generate-rewind</code> in Discord to
-            generate a fresh snapshot.
+            Double-check your link or run <code>/generate-rewind</code> in Discord to generate a
+            fresh snapshot.
           </p>
         </section>
       </main>

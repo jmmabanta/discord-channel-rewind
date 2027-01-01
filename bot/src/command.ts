@@ -5,9 +5,7 @@ export * from "./config.js";
 export function buildGenerateRewindCommand() {
   return new SlashCommandBuilder()
     .setName("generate-rewind")
-    .setDescription(
-      "Generate an unlisted Channel Rewind link for a channel (defaults to this channel)",
-    )
+    .setDescription("Generate a Channel Rewind link for a channel (defaults to this channel)")
     .addChannelOption((opt) =>
       opt
         .setName("channel")

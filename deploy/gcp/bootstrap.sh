@@ -63,7 +63,7 @@ gcloud storage buckets add-iam-policy-binding "gs://${CACHE_BUCKET}" \
   --member="serviceAccount:${SA_EMAIL}" \
   --role="roles/storage.objectAdmin" >/dev/null
 
-echo "==> Creating public unlisted snapshots bucket (gs://${PUBLIC_BUCKET})..."
+echo "==> Creating public snapshots bucket (gs://${PUBLIC_BUCKET})..."
 if ! gcloud storage buckets describe "gs://${PUBLIC_BUCKET}" >/dev/null 2>&1; then
   gcloud storage buckets create "gs://${PUBLIC_BUCKET}" \
     --location="$REGION" \

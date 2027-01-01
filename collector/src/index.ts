@@ -107,7 +107,7 @@ async function main(): Promise<void> {
   console.log(
     `Stats: ${result.snapshot.stats.totalMessages.toLocaleString()} messages, ${result.snapshot.stats.uniqueSenders.toLocaleString()} senders, ${result.snapshot.stats.totalReactions.toLocaleString()} reactions`,
   );
-  console.log(`Unlisted Rewind URL: ${result.url}`);
+  console.log(`Rewind URL: ${result.url}`);
 }
 
 main().catch((err: unknown) => {

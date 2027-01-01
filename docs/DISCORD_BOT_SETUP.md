@@ -87,6 +87,6 @@ Minimum fields to fill in:
    - `include_threads`: Override `INCLUDE_THREADS`
    - `private`: Show the link only to you
 
-4. Click the unlisted `http://localhost:5173/?r=<token>` link returned by the bot!
+4. Click the `http://localhost:5173/?r=<token>` link returned by the bot!
    - Native Discord videos stream directly from fresh Discord CDN URLs (valid for ~24 hours).
-   - Running `/generate-rewind` again later finishes in seconds from cache, refreshes expiring video URLs, and updates the same unlisted link.
+   - Running `/generate-rewind` again later finishes in seconds from cache, refreshes expiring video URLs, and updates the same link.

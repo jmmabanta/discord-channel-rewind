@@ -1,13 +1,13 @@
 # Discord Channel Rewind
 
-Generate a year-in-review "Greatest Hits" slideshow website for any Discord text channel. Built with the official Discord Bot API, a static React slideshow viewer, and unlisted per-channel links.
+Generate a year-in-review "Greatest Hits" slideshow website for any Discord text channel. Built with the official Discord Bot API, a static React slideshow viewer, and shareable per-channel links.
 
 ## Use the Hosted Bot
 
 1. Visit [https://discord-channel-rewind-web.web.app/](https://discord-channel-rewind-web.web.app/) and click **Add to Discord** to invite the bot to your server.
 2. In any text channel the bot can read, run `/generate-rewind`.
    - Optional flags: `channel`, `year`, `refresh`, `include_threads`, and `private`.
-3. Open the unlisted Rewind link the bot replies with and share it with your channel.
+3. Open the Rewind link the bot replies with and share it with your channel.
 
 ## Run Locally
 

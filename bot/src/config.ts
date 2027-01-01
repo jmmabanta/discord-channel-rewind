@@ -124,7 +124,7 @@ export function formatProgressMessage(
     case "enriching":
       return `Resolving nicknames, custom emojis, and winning media for **#${channelName} (${year})**…`;
     case "writing":
-      return `Writing unlisted Rewind snapshot for **#${channelName} (${year})**…`;
+      return `Writing Rewind snapshot for **#${channelName} (${year})**…`;
   }
 }
 

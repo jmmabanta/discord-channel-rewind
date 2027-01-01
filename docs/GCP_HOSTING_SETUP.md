@@ -7,10 +7,10 @@ Host **Discord Channel Rewind** (both the static slideshow website and the `/gen
 ## Architecture Overview ($0/Month Always Free)
 
 - **Cloud Run Service (`rewind-interactions`)**: Receives Discord `/generate-rewind` HTTPS webhooks, verifies Ed25519 signatures, acquires an atomic GCS channel lock, triggers the collector job, and replies within `<1s` (scales to 0 when idle).
-- **Cloud Run Job (`rewind-collector-job`)**: Pulls the gzipped `.cache/` from a private GCS bucket, runs `@rewind/collector`, streams progress to Discord, pushes the updated cache, and publishes unlisted snapshots (`rewinds/<token>/`) to a public no-list GCS bucket.
+- **Cloud Run Job (`rewind-collector-job`)**: Pulls the gzipped `.cache/` from a private GCS bucket, runs `@rewind/collector`, streams progress to Discord, pushes the updated cache, and publishes snapshots (`rewinds/<token>/`) to a public no-list GCS bucket.
 - **Cloud Storage (2 `us-central1` buckets, 5 GB total & 100 GB/mo free egress)**:
   - `<project>-rewind-cache` (strictly private): gzipped channel caches, `tokens.json`, and 1-day auto-expiring locks.
-  - `<project>-rewind-public` (`roles/storage.legacyObjectReader` = `GET` only, **no bucket listing**): unlisted Rewind snapshots with a **90-day auto-delete lifecycle rule** so storage never outgrows the 5 GB free tier.
+  - `<project>-rewind-public` (`roles/storage.legacyObjectReader` = `GET` only, **no bucket listing**): Rewind snapshots with a **90-day auto-delete lifecycle rule** so storage never outgrows the 5 GB free tier.
 - **Firebase Hosting (Spark Free Plan — separate unbilled project)**: Serves the static React bundle at `https://<firebase-spark-project>.web.app` with free HTTPS and a hard $0 cap.
 
 ---
@@ -90,7 +90,7 @@ Because Firebase requires a project to have **no Cloud Billing account linked** 
    npx firebase-tools login
    npx firebase-tools deploy --only hosting
    ```
-5. Visit `https://your-firebase-spark-project-id.web.app/` — you should see the unlisted landing screen!
+5. Visit `https://your-firebase-spark-project-id.web.app/` — you should see the landing screen!
 6. Run `/generate-rewind` in Discord and open the returned `https://your-firebase-spark-project-id.web.app/?r=<token>` link.
 
 ---

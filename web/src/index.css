@@ -51,7 +51,7 @@ body,
   border-radius: 6px;
 }
 
-.unlisted-landing-actions {
+.landing-actions {
   margin-top: 0.25rem;
   display: flex;
   flex-wrap: wrap;
@@ -1738,9 +1738,9 @@ body,
   }
 }
 
-/* === Unlisted Landing, Discord Formatting, Custom Emojis & External Video Cards === */
+/* === Landing, Discord Formatting, Custom Emojis & External Video Cards === */
 
-.unlisted-landing-card {
+.landing-card {
   display: flex;
   flex-direction: column;
   align-items: center;
