@@ -41,6 +41,9 @@ Use the root startup script to avoid typing full `devcontainer` commands:
 
 # Run any command inside the devcontainer
 ./start.sh exec pnpm test
+
+# Stop the running Podman devcontainer (also happens automatically on exit)
+./start.sh stop
 ```
 
 ### Exact Commands (Run Inside Devcontainer)

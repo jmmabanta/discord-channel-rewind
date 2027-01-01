@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 DEVCONTAINER_BIN=""
+CLEANED_UP=0
 
 require_cmd() {
   if ! command -v "$1" >/dev/null 2>&1; then
@@ -23,9 +24,36 @@ resolve_devcontainer() {
   fi
 }
 
+find_container_id() {
+  podman ps -q --filter "label=devcontainer.local_folder=$ROOT_DIR" | head -n 1
+}
+
 dc_up() {
   echo "Starting Podman devcontainer..."
   "$DEVCONTAINER_BIN" up --docker-path podman --workspace-folder "$ROOT_DIR"
+}
+
+dc_stop() {
+  local cid
+  cid="$(find_container_id || true)"
+  if [ -n "$cid" ]; then
+    echo "Stopping Podman devcontainer ($cid)..."
+    podman stop "$cid" >/dev/null || true
+  fi
+}
+
+cleanup() {
+  if [ "$CLEANED_UP" -eq 1 ]; then
+    return
+  fi
+  CLEANED_UP=1
+  dc_stop
+}
+
+enable_auto_stop() {
+  trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
 }
 
 dc_exec() {
@@ -58,6 +86,7 @@ Commands:
   live         Start Vite web server AND the /generate-rewind Discord bot together
   check        Run build, typecheck, lint, format:check, and test inside devcontainer
   exec ...     Run an arbitrary command inside the devcontainer (e.g. ./start.sh exec pnpm test)
+  stop         Stop the running Podman devcontainer
   -h, --help   Show this help message
 EOF
 }
@@ -73,64 +102,92 @@ main() {
   esac
 
   require_cmd podman
+
+  if [ "$cmd" = "stop" ]; then
+    local cid
+    cid="$(find_container_id || true)"
+    if [ -n "$cid" ]; then
+      dc_stop
+    else
+      echo "No running Podman devcontainer found for this workspace."
+    fi
+    exit 0
+  fi
+
   resolve_devcontainer
 
   case "$cmd" in
     dev)
+      enable_auto_stop
       dc_up
       ensure_deps_built
       echo "Starting Vite dev server at http://localhost:5173 ..."
       if [ -f "$ROOT_DIR/web/public/data/rewinds/sample/rewind.json" ]; then
         echo "Sample Rewind available at: http://localhost:5173/?r=sample"
       fi
-      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm dev
+      dc_exec pnpm dev
       ;;
     sample)
+      enable_auto_stop
       dc_up
       ensure_deps_built
       echo "Generating sample snapshot..."
       dc_exec pnpm --filter @rewind/collector start -- --sample
       echo "Starting Vite dev server at http://localhost:5173/?r=sample ..."
-      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm dev:sample
+      dc_exec pnpm dev:sample
       ;;
     check-bot)
+      if [ -z "$(find_container_id || true)" ]; then
+        enable_auto_stop
+      fi
       dc_up
       ensure_deps_built
-      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm check:bot
+      dc_exec pnpm check:bot
       ;;
     collect)
       shift
+      if [ -z "$(find_container_id || true)" ]; then
+        enable_auto_stop
+      fi
       dc_up
       ensure_deps_built
       if [ "$#" -gt 0 ]; then
-        exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm collect -- "$@"
+        dc_exec pnpm collect -- "$@"
       else
-        exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm collect
+        dc_exec pnpm collect
       fi
       ;;
     bot)
+      enable_auto_stop
       dc_up
       ensure_deps_built
-      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm bot
+      dc_exec pnpm bot
       ;;
     bot-http)
+      enable_auto_stop
       dc_up
       ensure_deps_built
-      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm bot:http
+      dc_exec pnpm bot:http
       ;;
     register-commands)
+      if [ -z "$(find_container_id || true)" ]; then
+        enable_auto_stop
+      fi
       dc_up
       ensure_deps_built
-      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm register-commands
+      dc_exec pnpm register-commands
       ;;
     live)
+      enable_auto_stop
       dc_up
       ensure_deps_built
       echo "Starting Vite (http://localhost:5173) and /generate-rewind Discord Bot..."
-      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" \
-        bash -c 'trap "kill 0" EXIT INT TERM; pnpm dev & pnpm bot & wait'
+      dc_exec bash -c 'trap "kill 0" EXIT INT TERM; pnpm dev & pnpm bot & wait'
       ;;
     check)
+      if [ -z "$(find_container_id || true)" ]; then
+        enable_auto_stop
+      fi
       dc_up
       dc_exec pnpm build
       dc_exec pnpm typecheck
@@ -144,8 +201,11 @@ main() {
         echo "Error: 'exec' requires a command (e.g. ./start.sh exec pnpm test)." >&2
         exit 1
       fi
+      if [ -z "$(find_container_id || true)" ]; then
+        enable_auto_stop
+      fi
       dc_up
-      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" "$@"
+      dc_exec "$@"
       ;;
     *)
       echo "Unknown command: $cmd" >&2
