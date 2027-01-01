@@ -2,8 +2,9 @@
 # and Cloud Run Job (bot/dist/job.js), kept well under Artifact Registry's 0.5 GB Always Free limit.
 FROM node:22-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS builder
 
+ENV CI=true
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable && corepack prepare pnpm@10.0.0 --activate
+RUN corepack enable
 
 WORKDIR /app
 
