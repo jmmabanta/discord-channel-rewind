@@ -11,7 +11,7 @@ Host **Discord Channel Rewind** (both the static slideshow website and the `/gen
 - **Cloud Storage (2 `us-central1` buckets, 5 GB total & 100 GB/mo free egress)**:
   - `<project>-rewind-cache` (strictly private): gzipped channel caches, `tokens.json`, and 1-day auto-expiring locks.
   - `<project>-rewind-public` (`roles/storage.legacyObjectReader` = `GET` only, **no bucket listing**): unlisted Rewind snapshots with a **90-day auto-delete lifecycle rule** so storage never outgrows the 5 GB free tier.
-- **Firebase Hosting (Spark Free Plan)**: Serves the static React bundle at `https://<project>.web.app` with free HTTPS.
+- **Firebase Hosting (Spark Free Plan — separate unbilled project)**: Serves the static React bundle at `https://<firebase-spark-project>.web.app` with free HTTPS and a hard $0 cap.
 
 ---
 
@@ -39,9 +39,17 @@ You can run the bootstrap script directly inside **Google Cloud Shell** (click t
    printf '%s' 'YOUR_DISCORD_BOT_TOKEN' | gcloud secrets versions add DISCORD_BOT_TOKEN --data-file=-
    printf '%s' 'YOUR_DISCORD_PUBLIC_KEY' | gcloud secrets versions add DISCORD_PUBLIC_KEY --data-file=-
    ```
-3. Re-run the bootstrap script to build the slim container and deploy both Cloud Run Service & Cloud Run Job:
+3. Re-run the bootstrap script to build the slim container and deploy both Cloud Run Service & Cloud Run Job (pass `PUBLIC_BASE_URL` pointing to your separate Firebase Spark project URL from Step 4, or update it afterward):
    ```bash
-   PROJECT_ID="your-gcp-project-id" ./deploy/gcp/bootstrap.sh
+   PROJECT_ID="your-gcp-project-id" \
+   PUBLIC_BASE_URL="https://your-firebase-spark-project-id.web.app" \
+     ./deploy/gcp/bootstrap.sh
+   ```
+   _(If you already ran `bootstrap.sh` before creating your Firebase Spark project, update the Cloud Run Job URL anytime with:)_
+   ```bash
+   gcloud run jobs update rewind-collector-job \
+     --region=us-central1 \
+     --update-env-vars="PUBLIC_BASE_URL=https://your-firebase-spark-project-id.web.app"
    ```
 4. Copy the printed **Interactions Endpoint URL** (`https://rewind-interactions-....a.run.app/interactions`).
 
@@ -59,19 +67,29 @@ You can run the bootstrap script directly inside **Google Cloud Shell** (click t
 
 ---
 
-## Step 4: Deploy the Static Website to Firebase Hosting (Free Spark Plan)
+## Step 4: Deploy the Static Website to Firebase Hosting (Separate Spark Free Project)
 
-1. Open the [Firebase Console](https://console.firebase.google.com/), click **Add project**, and select your existing GCP project (`your-gcp-project-id`).
+Because Firebase requires a project to have **no Cloud Billing account linked** to stay on the hard-capped $0 **Spark Plan**, host the static website in a **separate** Firebase project (e.g. `discord-channel-rewind-web`). It fetches snapshots over HTTPS from your GCP project's public GCS bucket.
+
+1. Open the [Firebase Console](https://console.firebase.google.com/), click **Add project**, and create a **new** project (e.g. `your-firebase-spark-project-id`) — **do not link a Cloud Billing account**.
 2. In **Build -> Hosting**, click **Get started** (Spark Free Plan).
-3. Copy `.firebaserc.example` to `.firebaserc` (gitignored) and set your project ID.
-4. Build and deploy `web/dist` pointing at your public GCS bucket:
+3. On your local machine, copy `.firebaserc.example` to `.firebaserc` (gitignored) and set your Spark project ID:
+   ```json
+   {
+     "projects": {
+       "default": "your-firebase-spark-project-id"
+     }
+   }
+   ```
+4. Build `web/dist` pointing at your **GCP project's** public GCS bucket (use `env` inside `./start.sh exec` so `VITE_DATA_BASE_URL` reaches Vite inside the devcontainer), then log in and deploy:
    ```bash
-   VITE_DATA_BASE_URL="https://storage.googleapis.com/your-gcp-project-id-rewind-public" \
-     ./start.sh exec pnpm --filter @rewind/web build
+   ./start.sh exec env VITE_DATA_BASE_URL="https://storage.googleapis.com/your-gcp-project-id-rewind-public" \
+     pnpm --filter @rewind/web build
+   npx firebase-tools login
    npx firebase-tools deploy --only hosting
    ```
-5. Visit `https://your-gcp-project-id.web.app/` — you should see the unlisted landing screen!
-6. Run `/generate-rewind` in Discord and open the returned `https://your-gcp-project-id.web.app/?r=<token>` link.
+5. Visit `https://your-firebase-spark-project-id.web.app/` — you should see the unlisted landing screen!
+6. Run `/generate-rewind` in Discord and open the returned `https://your-firebase-spark-project-id.web.app/?r=<token>` link.
 
 ---
 
@@ -85,9 +103,10 @@ Two workflows are included under `.github/workflows/`:
 Configure these GitHub Repository **Variables** and **Secrets** (_Settings -> Secrets and variables -> Actions_):
 
 - **Variables**:
-  - `GCP_PROJECT_ID`: Your GCP project ID
+  - `GCP_PROJECT_ID`: Your GCP project ID (hosting Cloud Run & GCS)
+  - `FIREBASE_PROJECT_ID`: Your separate Firebase Spark project ID (hosting the static website)
   - `GCP_REGION`: `us-central1`
-  - `GCS_PUBLIC_BUCKET`: `<project>-rewind-public`
+  - `GCS_PUBLIC_BUCKET`: `<gcp-project-id>-rewind-public`
   - `GCP_WIF_PROVIDER`: Your Workload Identity Federation provider resource name
   - `GCP_WIF_SERVICE_ACCOUNT`: Your deployer service account email
 - **Secrets**:
