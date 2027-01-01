@@ -40,6 +40,22 @@ export interface ResolvedMentions {
   roles: Record<string, string>;
 }
 
+export type ReplyMediaKind = "image" | "video" | "gif" | "attachment";
+
+export interface RewindReplyReference {
+  id?: string;
+  channelId?: string;
+  status: "ok" | "deleted" | "unavailable";
+  authorId?: string;
+  authorName?: string;
+  authorAvatarUrl?: string;
+  content?: string;
+  mediaKind?: ReplyMediaKind;
+  thumbnailUrl?: string;
+  thumbnailLocalPath?: string;
+  jumpUrl?: string;
+}
+
 export interface RewindMessage {
   id: string;
   channelId?: string;
@@ -54,6 +70,7 @@ export interface RewindMessage {
   mediaType: MediaType;
   mediaItems: MediaItem[];
   jumpUrl: string;
+  replyTo?: RewindReplyReference | null;
 }
 
 export interface RankedMessageItem {
