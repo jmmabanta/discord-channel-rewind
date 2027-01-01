@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { CategoryResult } from "@rewind/core";
 import {
   buildCategorySlides,
@@ -11,7 +12,13 @@ import {
   type StorySlide,
 } from "../story/storyEngine";
 import { computeAdaptiveDeltaMs, preloadSlideAssets } from "../story/slidePreloader";
-import { classifyPointerGesture, exceedsTapSlop } from "../story/swipeGesture";
+import {
+  classifyPointerGesture,
+  computeDragOffset,
+  exceedsTapSlop,
+  getSwipeTransform,
+  isHorizontalDrag,
+} from "../story/swipeGesture";
 import { CategoryEndScreen } from "./CategoryEndScreen";
 import { StorySlideView } from "./StorySlideView";
 import { VolumeControl } from "./VolumeControl";
@@ -26,6 +33,20 @@ interface StoryViewerProps {
 }
 
 const HOLD_THRESHOLD_MS = 180;
+const SWIPE_EXIT_MS = 200;
+const SWIPE_ENTER_MS = 260;
+const SWIPE_SNAP_BACK_MS = 220;
+const SWIPE_EASING = "cubic-bezier(0.2, 0.7, 0.3, 1)";
+
+type SwipeDirection = "next" | "prev";
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
@@ -68,6 +89,7 @@ export function StoryViewer({
   const [progress, setProgress] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [isHolding, setIsHolding] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [volume, setVolume] = useState(1);
   const lastNonZeroVolumeRef = useRef(1);
@@ -126,7 +148,7 @@ export function StoryViewer({
     !videoFallbackActive &&
     !allMediaUnavailable;
 
-  const effectivelyPaused = isPaused || isHolding || isTabHidden || showEndScreen;
+  const effectivelyPaused = isPaused || isHolding || isDragging || isTabHidden || showEndScreen;
 
   const goNext = useCallback(() => {
     setVideoFallbackActive(false);
@@ -356,6 +378,37 @@ export function StoryViewer({
   const suppressClickRef = useRef(false);
   const suppressClickTimerRef = useRef<number | null>(null);
 
+  // Swipe card animation: the track follows the finger, flies off-screen on a
+  // committed swipe, and the next slide slides in from the opposite side.
+  const trackRef = useRef<HTMLDivElement>(null);
+  const isDraggingRef = useRef(false);
+  const swipeAnimatingRef = useRef(false);
+  const swipeTimerRef = useRef<number | null>(null);
+  const pendingEnterRef = useRef<SwipeDirection | null>(null);
+  const goPrevRef = useRef(goPrev);
+
+  useEffect(() => {
+    goPrevRef.current = goPrev;
+  }, [goPrev]);
+
+  const canGoPrev =
+    showEndScreen ||
+    slideIndex > 0 ||
+    (mode === "play-all" && getPrevPlayableCategoryIndex(categories, categoryIndex) >= 0);
+
+  const setTrackStyle = useCallback((transform: string, opacity: string, transitionMs: number) => {
+    const el = trackRef.current;
+    if (!el) {
+      return;
+    }
+    el.style.transition =
+      transitionMs > 0
+        ? `transform ${transitionMs}ms ${SWIPE_EASING}, opacity ${transitionMs}ms ease`
+        : "none";
+    el.style.transform = transform;
+    el.style.opacity = opacity;
+  }, []);
+
   const clearHoldTimer = useCallback(() => {
     if (holdTimerRef.current !== null) {
       window.clearTimeout(holdTimerRef.current);
@@ -371,11 +424,98 @@ export function StoryViewer({
     }
   }, []);
 
+  const suppressNextClick = useCallback(() => {
+    // Swallow the click some browsers fire after a drag so the swiped-over
+    // element (e.g. a video cell or link) doesn't also react to it.
+    clearSuppressClick();
+    suppressClickRef.current = true;
+    suppressClickTimerRef.current = window.setTimeout(clearSuppressClick, 500);
+  }, [clearSuppressClick]);
+
   useEffect(() => clearHoldTimer, [clearHoldTimer]);
   useEffect(() => clearSuppressClick, [clearSuppressClick]);
+  useEffect(
+    () => () => {
+      if (swipeTimerRef.current !== null) {
+        window.clearTimeout(swipeTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  // Slide the newly shown slide in from the side opposite the swipe.
+  useLayoutEffect(() => {
+    const direction = pendingEnterRef.current;
+    if (!direction) {
+      return;
+    }
+    pendingEnterRef.current = null;
+    const el = trackRef.current;
+    if (!el) {
+      return;
+    }
+    setTrackStyle(`translateX(${direction === "next" ? 35 : -35}%)`, "0", 0);
+    void el.offsetWidth; // Commit the start position before transitioning.
+    setTrackStyle("", "", SWIPE_ENTER_MS);
+  }, [categoryIndex, currentSlide?.id, setTrackStyle, showEndScreen]);
+
+  function endDrag() {
+    if (isDraggingRef.current) {
+      isDraggingRef.current = false;
+      setIsDragging(false);
+    }
+  }
+
+  function snapBack() {
+    setTrackStyle("", "", SWIPE_SNAP_BACK_MS);
+    endDrag();
+  }
+
+  function commitSwipe(direction: SwipeDirection, offsetPx: number) {
+    const navigate = () => (direction === "next" ? goNextRef.current() : goPrevRef.current());
+    const el = trackRef.current;
+
+    if (direction === "prev" && !canGoPrev) {
+      snapBack();
+      navigate(); // Restarts the current slide, matching tap/keyboard behavior.
+      return;
+    }
+
+    if (!el || prefersReducedMotion()) {
+      setTrackStyle("", "", 0);
+      endDrag();
+      navigate();
+      return;
+    }
+
+    swipeAnimatingRef.current = true;
+    const exitOffset =
+      (direction === "next" ? -1 : 1) * Math.max(el.offsetWidth, Math.abs(offsetPx)) * 1.1;
+    setTrackStyle(getSwipeTransform(exitOffset), "0", SWIPE_EXIT_MS);
+
+    swipeTimerRef.current = window.setTimeout(() => {
+      swipeTimerRef.current = null;
+      swipeAnimatingRef.current = false;
+      pendingEnterRef.current = direction;
+      flushSync(() => {
+        navigate();
+        endDrag();
+      });
+      // If navigation didn't change the visible slide, don't leave it off-screen.
+      if (pendingEnterRef.current) {
+        pendingEnterRef.current = null;
+        setTrackStyle("", "", SWIPE_ENTER_MS);
+      }
+    }, SWIPE_EXIT_MS);
+  }
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
-    if (event.button !== 0 || showEndScreen || isSwipeBlockedTarget(event.target)) {
+    if (
+      event.button !== 0 ||
+      showEndScreen ||
+      swipeAnimatingRef.current ||
+      isSwipeBlockedTarget(event.target)
+    ) {
       return;
     }
     clearSuppressClick();
@@ -394,15 +534,23 @@ export function StoryViewer({
   }
 
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
-    if (!pointerDownRef.current || didHoldRef.current) {
+    if (!pointerDownRef.current || swipeAnimatingRef.current) {
       return;
     }
-    // A moving finger is a swipe/drag in progress, not a hold-to-pause.
     const dx = event.clientX - pointerStartRef.current.x;
     const dy = event.clientY - pointerStartRef.current.y;
+    // A moving finger is a swipe/drag in progress, not a hold-to-pause.
     if (exceedsTapSlop(dx, dy)) {
       clearHoldTimer();
     }
+    if (!isDraggingRef.current) {
+      if (!isHorizontalDrag(dx, dy)) {
+        return;
+      }
+      isDraggingRef.current = true;
+      setIsDragging(true);
+    }
+    setTrackStyle(getSwipeTransform(computeDragOffset(dx, canGoPrev)), "", 0);
   }
 
   function handlePointerUp(event: React.PointerEvent<HTMLDivElement>) {
@@ -412,10 +560,9 @@ export function StoryViewer({
     pointerDownRef.current = false;
     clearHoldTimer();
 
-    const gesture = classifyPointerGesture(
-      event.clientX - pointerStartRef.current.x,
-      event.clientY - pointerStartRef.current.y,
-    );
+    const dx = event.clientX - pointerStartRef.current.x;
+    const gesture = classifyPointerGesture(dx, event.clientY - pointerStartRef.current.y);
+    const wasDragging = isDraggingRef.current;
 
     const wasHolding = didHoldRef.current;
     if (wasHolding) {
@@ -424,15 +571,13 @@ export function StoryViewer({
     }
 
     if (gesture === "swipe-next" || gesture === "swipe-prev") {
-      // Swallow the click some browsers fire after a drag so the swiped-over
-      // element (e.g. a video cell or link) doesn't also react to it.
-      suppressClickRef.current = true;
-      suppressClickTimerRef.current = window.setTimeout(clearSuppressClick, 500);
-      if (gesture === "swipe-next") {
-        goNext();
-      } else {
-        goPrev();
-      }
+      suppressNextClick();
+      commitSwipe(gesture === "swipe-next" ? "next" : "prev", computeDragOffset(dx, canGoPrev));
+      return;
+    }
+    if (wasDragging) {
+      suppressNextClick();
+      snapBack();
       return;
     }
     if (gesture === "drag" || wasHolding || pointerOnInteractiveRef.current) {
@@ -462,6 +607,9 @@ export function StoryViewer({
     if (didHoldRef.current) {
       didHoldRef.current = false;
       setIsHolding(false);
+    }
+    if (isDraggingRef.current) {
+      snapBack();
     }
   }
 
@@ -613,21 +761,23 @@ export function StoryViewer({
         />
       ) : (
         <>
-          <StorySlideView
-            key={currentSlide.id}
-            slide={currentSlide}
-            isPaused={effectivelyPaused}
-            isMuted={isMuted}
-            volume={volume}
-            onAutoplayMutedFallback={handleAutoplayMutedFallback}
-            onVideoProgress={handleVideoProgress}
-            onVideoEnded={handleVideoEnded}
-            onVideoError={handleVideoError}
-            onAllMediaUnavailable={handleAllMediaUnavailable}
-            onVideoSelect={handleVideoSelect}
-            onTogglePause={handleTogglePause}
-            onExternalVideoPlay={handleExternalVideoPlay}
-          />
+          <div ref={trackRef} className="story-swipe-track">
+            <StorySlideView
+              key={currentSlide.id}
+              slide={currentSlide}
+              isPaused={effectivelyPaused}
+              isMuted={isMuted}
+              volume={volume}
+              onAutoplayMutedFallback={handleAutoplayMutedFallback}
+              onVideoProgress={handleVideoProgress}
+              onVideoEnded={handleVideoEnded}
+              onVideoError={handleVideoError}
+              onAllMediaUnavailable={handleAllMediaUnavailable}
+              onVideoSelect={handleVideoSelect}
+              onTogglePause={handleTogglePause}
+              onExternalVideoPlay={handleExternalVideoPlay}
+            />
+          </div>
 
           <button
             type="button"
