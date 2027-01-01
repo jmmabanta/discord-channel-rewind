@@ -388,7 +388,7 @@ function buildSenderSpotlightCategory(
   title: string,
   description: string,
   senderLimit = 3,
-  highlightsPerSender = 5,
+  highlightsPerSender = 6,
 ): CategoryDefinition {
   return {
     id,
@@ -454,7 +454,7 @@ function buildTopEmotesCategory(
   title: string,
   description: string,
   emoteLimit = 5,
-  highlightsPerEmote = 5,
+  highlightsPerEmote = 6,
 ): CategoryDefinition {
   return {
     id,
@@ -610,18 +610,18 @@ export function createDefaultRegistry(): CategoryRegistry {
       buildSenderSpotlightCategory(
         "top-prolific-senders",
         "Top 3 Most Prolific Senders",
-        "The 3 most active members and their top 5 most-reacted messages.",
+        "The 3 most active members and their top 6 most-reacted messages.",
         3,
-        5,
+        6,
       ),
     )
     .register(
       buildTopEmotesCategory(
         "top-emotes",
         "Top 5 Emotes",
-        "The 5 most-used reaction emotes and the top 5 messages for each.",
+        "The 5 most-used reaction emotes and the top 6 messages for each.",
         5,
-        5,
+        6,
       ),
     );
 }

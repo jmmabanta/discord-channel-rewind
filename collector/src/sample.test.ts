@@ -146,6 +146,10 @@ describe("createSampleMessages", () => {
 
     if (topSenders?.kind === "sender-spotlight") {
       expect(topSenders.items.map((sender) => sender.authorName)).toEqual(["Alex", "Maya", "Sam"]);
+      for (const sender of topSenders.items) {
+        expect(sender.highlights.length).toBeGreaterThanOrEqual(1);
+        expect(sender.highlights.length).toBeLessThanOrEqual(6);
+      }
       const mixedHighlight = topSenders.items
         .flatMap((sender) => sender.highlights)
         .find((msg) => msg.id === "4001");
@@ -188,7 +192,7 @@ describe("createSampleMessages", () => {
           expect(emote.totalCount).toBeLessThanOrEqual(topEmotes.items[i - 1]!.totalCount);
         }
         expect(emote.highlights.length).toBeGreaterThanOrEqual(1);
-        expect(emote.highlights.length).toBeLessThanOrEqual(5);
+        expect(emote.highlights.length).toBeLessThanOrEqual(6);
 
         let prevCount = Number.POSITIVE_INFINITY;
         for (const msg of emote.highlights) {

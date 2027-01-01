@@ -241,7 +241,7 @@ describe("CategoryRegistry", () => {
     }
   });
 
-  it("caps sender spotlight highlights at 5 messages per sender ordered by reactions then oldest", () => {
+  it("caps sender spotlight highlights at 6 messages per sender ordered by reactions then oldest", () => {
     const messages: RewindMessage[] = [
       makeMessage({
         id: "m1",
@@ -304,13 +304,14 @@ describe("CategoryRegistry", () => {
 
     expect(topSenders?.kind).toBe("sender-spotlight");
     if (topSenders?.kind === "sender-spotlight") {
-      expect(topSenders.items[0]?.highlights).toHaveLength(5);
+      expect(topSenders.items[0]?.highlights).toHaveLength(6);
       expect(topSenders.items[0]?.highlights.map((h) => h.id)).toEqual([
         "m2",
         "m7",
         "m4",
         "m3",
         "m5",
+        "m1",
       ]);
     }
   });
@@ -322,7 +323,7 @@ describe("top-emotes category", () => {
     expect(getReactionEmoteKey({ emoji: ":shipit:", emojiId: "12345" })).toBe("custom:12345");
   });
 
-  it("ranks top 5 Unicode and custom emotes by total count, tie-breaks properly, and ranks top 5 messages per emote", () => {
+  it("ranks top 5 Unicode and custom emotes by total count, tie-breaks properly, and ranks top 6 messages per emote", () => {
     const messages: RewindMessage[] = [
       // Bot message should be excluded
       makeMessage({
@@ -396,6 +397,13 @@ describe("top-emotes category", () => {
         reactionCount: 3,
         reactions: [{ emoji: "🔥", count: 3 }],
       }),
+      // m10: 7th 🔥 message (2) -> excluded by 6-highlight cap
+      makeMessage({
+        id: "m10",
+        timestamp: "2026-07-01T00:00:00.000Z",
+        reactionCount: 2,
+        reactions: [{ emoji: "🔥", count: 2 }],
+      }),
       // m8: 🎉 (6) -> ties 😂 on total count (6), but 🎉 has 2 msgs vs 😂 1 msg
       makeMessage({
         id: "m8",
@@ -412,7 +420,7 @@ describe("top-emotes category", () => {
     ];
 
     // Totals:
-    // 🔥 = 10+5+5+5+3+3 = 31 (6 msgs)
+    // 🔥 = 10+5+5+5+3+3+2 = 33 (7 msgs)
     // custom:9001 = 4+8 = 12 (2 msgs, latest name :shipit:, animated: true)
     // 👀 = 10 (1 msg)
     // ❤️ = 9 (1 msg)
@@ -441,11 +449,18 @@ describe("top-emotes category", () => {
     ]);
     expect(topEmotes.items.map((i) => i.rank)).toEqual([1, 2, 3, 4, 5]);
     expect(topEmotes.items[0]).toMatchObject({
-      totalCount: 31,
-      messageCount: 6,
+      totalCount: 33,
+      messageCount: 7,
     });
-    // 🔥 highlights capped at 5: m1 (10), then 5-count tie broken by total reactions (m3=18, m4=15, m5=12), then m6 (3, older than m7)
-    expect(topEmotes.items[0]?.highlights.map((m) => m.id)).toEqual(["m1", "m3", "m4", "m5", "m6"]);
+    // 🔥 highlights capped at 6: m1 (10), then 5-count tie broken by total reactions (m3=18, m4=15, m5=12), then 3-count tie by oldest (m6, m7); m10 (2) excluded
+    expect(topEmotes.items[0]?.highlights.map((m) => m.id)).toEqual([
+      "m1",
+      "m3",
+      "m4",
+      "m5",
+      "m6",
+      "m7",
+    ]);
 
     // Custom emoji retains latest name & animated flag
     expect(topEmotes.items[1]).toMatchObject({
