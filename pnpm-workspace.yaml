@@ -3,3 +3,5 @@ packages:
   - "collector"
   - "bot"
   - "web"
+allowBuilds:
+  esbuild: true
