@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { createRewindAssetsMiddleware } from "./src/dev/rewindAssetsMiddleware";
+import { isSampleModeEnabled, withSampleQueryUrls } from "./src/dev/sampleModeUrls";
 
 function serveLiveRewindAssets(): Plugin {
   return {
@@ -11,10 +12,28 @@ function serveLiveRewindAssets(): Plugin {
   };
 }
 
+function sampleModeUrls(): Plugin {
+  return {
+    name: "sample-mode-urls",
+    configureServer(server) {
+      if (!isSampleModeEnabled(process.env.VITE_SAMPLE_MODE)) {
+        return;
+      }
+      const originalPrintUrls = server.printUrls.bind(server);
+      server.printUrls = () => {
+        if (server.resolvedUrls) {
+          server.resolvedUrls = withSampleQueryUrls(server.resolvedUrls);
+        }
+        originalPrintUrls();
+      };
+    },
+  };
+}
+
 export default defineConfig({
   base: "./",
   envDir: "..",
-  plugins: [react(), serveLiveRewindAssets()],
+  plugins: [react(), serveLiveRewindAssets(), sampleModeUrls()],
   server: {
     host: true,
     port: 5173,

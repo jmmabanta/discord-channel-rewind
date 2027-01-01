@@ -5,6 +5,7 @@
   "packageManager": "pnpm@10.0.0",
   "scripts": {
     "dev": "pnpm --filter @rewind/web dev",
+    "dev:sample": "pnpm --filter @rewind/web dev:sample",
     "collect": "pnpm --filter @rewind/collector start",
     "check:bot": "pnpm --filter @rewind/collector start -- --check",
     "bot": "pnpm --filter @rewind/bot start",

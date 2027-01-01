@@ -91,7 +91,7 @@ main() {
       echo "Generating sample snapshot..."
       dc_exec pnpm --filter @rewind/collector start -- --sample
       echo "Starting Vite dev server at http://localhost:5173/?r=sample ..."
-      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm dev
+      exec "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" pnpm dev:sample
       ;;
     check-bot)
       dc_up
