@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
-import { createRewindAssetsMiddleware } from "./src/dev/rewindAssetsMiddleware";
-import { isSampleModeEnabled, withSampleQueryUrls } from "./src/dev/sampleModeUrls";
+import { createRewindAssetsMiddleware } from "./src/dev/rewindAssetsMiddleware.ts";
+import { isSampleModeEnabled, withSampleQueryUrls } from "./src/dev/sampleModeUrls.ts";
 
 function serveLiveRewindAssets(): Plugin {
   return {
