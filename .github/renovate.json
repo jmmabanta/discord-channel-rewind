@@ -29,6 +29,25 @@
   },
   "packageRules": [
     {
+      "description": "Hold TypeScript at v6 until typescript-eslint natively supports TS 7",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7.0.0"
+    },
+    {
+      "description": "Group Vite and React plugin updates together",
+      "matchPackageNames": ["vite", "@vitejs/plugin-react"],
+      "groupName": "Vite & React plugin"
+    },
+    {
+      "description": "Group Node.js runtime, types, and devcontainer image updates together",
+      "matchPackageNames": [
+        "node",
+        "@types/node",
+        "mcr.microsoft.com/devcontainers/javascript-node"
+      ],
+      "groupName": "Node.js"
+    },
+    {
       "description": "Gate major updates behind Dependency Dashboard approval",
       "matchUpdateTypes": ["major"],
       "dependencyDashboardApproval": true,
