@@ -19,8 +19,8 @@ export interface SpotlightBentoGridProps {
 }
 
 const MAX_REFINEMENT_PASSES = 2;
-const DESKTOP_GAP_PX = 16;
-const MOBILE_GAP_PX = 14;
+const DESKTOP_GAP_PX = 12;
+const MOBILE_GAP_PX = 12;
 
 function readViewportSize(): { width: number; height: number } {
   if (typeof window === "undefined") {
@@ -37,7 +37,11 @@ function parsePx(value: string): number {
   return Number.isFinite(num) ? num : 0;
 }
 
-function measureNaturalCardHeight(slotEl: HTMLElement): number {
+function measureNaturalCardHeight(
+  slotEl: HTMLElement,
+  isHero: boolean,
+  mediaCount: number,
+): number {
   const cardEl = slotEl.querySelector<HTMLElement>(".message-card");
   if (!cardEl) {
     return Math.round(slotEl.getBoundingClientRect().height);
@@ -72,7 +76,22 @@ function measureNaturalCardHeight(slotEl: HTMLElement): number {
         const mainChildStyle = window.getComputedStyle(mainChild);
         if (mainChildStyle.display === "none") continue;
         visibleMainChildren += 1;
-        total += mainChild.getBoundingClientRect().height;
+
+        const rawHeight = mainChild.getBoundingClientRect().height;
+        if (mainChild.classList.contains("message-media-list")) {
+          // Cap at-rest media height so flush-stretch expansion inside a shorter
+          // column never inflates the card's measured natural height.
+          const isPlayingEmbed = Boolean(mainChild.querySelector(".external-video-card-playing"));
+          if (isPlayingEmbed) {
+            total += rawHeight;
+          } else {
+            const atRestCap = mediaCount >= 2 ? (isHero ? 155 : 132) : isHero ? 165 : 145;
+            total += Math.min(rawHeight, atRestCap);
+          }
+        } else {
+          total += rawHeight;
+        }
+
         // Preserve intentional negative margin on compact reply previews while
         // ignoring flex-resolved `margin-top: auto` space on `.message-reactions`.
         const marginBottom = parsePx(mainChildStyle.marginBottom);
@@ -123,7 +142,7 @@ export function SpotlightBentoGrid({
 
   const maxColumns = getMaxColumnsForViewportWidth(viewport.width);
   const gapPx = maxColumns === 1 ? MOBILE_GAP_PX : DESKTOP_GAP_PX;
-  const targetViewportHeightPx = Math.max(320, Math.round(viewport.height * 0.82 - 110));
+  const targetViewportHeightPx = Math.max(320, Math.round(viewport.height * 0.88 - 96));
   const layoutKey = `${slideKey}::${maxColumns}::${highlights.length}`;
 
   const layoutOptions = useMemo<BentoLayoutOptions>(
@@ -138,7 +157,9 @@ export function SpotlightBentoGrid({
   const initialPlan = useMemo<BentoLayoutPlan>(() => {
     const effectiveCols = Math.min(maxColumns, Math.max(1, highlights.length));
     const fallbackWidth =
-      viewport.width <= 720 ? viewport.width * 0.92 - 32 : viewport.width * 0.8 - 64;
+      viewport.width <= 720
+        ? viewport.width * 0.92 - 24
+        : Math.min(viewport.width * 0.88, viewport.width - 152) - 48;
     const availableWidth = containerWidth > 0 ? containerWidth : fallbackWidth;
     const usableWidth = Math.max(220, availableWidth - (effectiveCols - 1) * gapPx);
 
@@ -206,8 +227,9 @@ export function SpotlightBentoGrid({
     const measuredHeights: number[] = [];
     for (let i = 0; i < highlights.length; i += 1) {
       const slotEl = slotRefs.current.get(i);
-      if (!slotEl) return;
-      const height = measureNaturalCardHeight(slotEl);
+      const msg = highlights[i];
+      if (!slotEl || !msg) return;
+      const height = measureNaturalCardHeight(slotEl, i === 0, msg.mediaItems.length);
       if (!Number.isFinite(height) || height <= 0) return;
       measuredHeights.push(height);
     }
@@ -258,7 +280,11 @@ export function SpotlightBentoGrid({
         if (!(child instanceof HTMLElement)) continue;
         if (child.classList.contains("message-card-main")) {
           for (const mainChild of Array.from(child.children)) {
-            if (mainChild instanceof HTMLElement) {
+            // Skip `.message-media-list` so flush-stretched media never feeds back into RO.
+            if (
+              mainChild instanceof HTMLElement &&
+              !mainChild.classList.contains("message-media-list")
+            ) {
               observer.observe(mainChild);
             }
           }
@@ -321,12 +347,15 @@ export function SpotlightBentoGrid({
           {column.itemIndices.map((itemIdx) => {
             const msg = highlights[itemIdx];
             if (!msg) return null;
+            const isHeroSolo = colIdx === 0 && column.itemIndices.length === 1;
             return (
               <div
                 key={msg.id}
                 ref={(node) => setSlotRef(itemIdx, node)}
                 className="story-bento-slot"
                 data-slot-index={itemIdx}
+                data-has-media={msg.mediaItems.length > 0 ? "true" : undefined}
+                data-hero-solo={isHeroSolo ? "true" : undefined}
               >
                 <MessageCard
                   message={msg}

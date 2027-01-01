@@ -1,6 +1,5 @@
 import { classifyMediaItem, type RewindMessage } from "@rewind/core";
 import { resolveVisibleMessageContext } from "../components/MessageContext";
-import { resolveExternalVideoEmbed } from "./externalVideoEmbed";
 
 export interface BentoColumnPlan {
   itemIndices: number[];
@@ -20,12 +19,8 @@ export interface BentoLayoutOptions {
   maxColumns: 1 | 2 | 3;
   gapPx: number;
   targetViewportHeightPx: number;
-  flushThresholdPx?: number;
-  flushMaxRatio?: number;
 }
 
-const DEFAULT_FLUSH_THRESHOLD_PX = 110;
-const DEFAULT_FLUSH_MAX_RATIO = 0.25;
 const TIE_BREAK_TOLERANCE_PX = 8;
 const MAX_EXHAUSTIVE_ITEMS = 9;
 
@@ -59,31 +54,38 @@ function estimateContentHeight(content: string, columnWidthPx: number, isHero: b
   const trimmed = content.trim();
   if (!trimmed) return 0;
 
-  const innerWidth = Math.max(160, columnWidthPx - (isHero ? 36 : 30));
-  const proseLineHeight = isHero ? 23 : 20;
-  const proseCharsPerLine = innerWidth / (isHero ? 8.2 : 7.5);
-  const codeLineHeight = isHero ? 20 : 18;
-  const codeCharsPerLine = Math.max(18, (innerWidth - 28) / 7.8);
+  const innerWidth = Math.max(160, columnWidthPx - (isHero ? 32 : 28));
+  const proseLineHeight = isHero ? 21 : 19;
+  const maxProseLines = isHero ? 5 : 4;
+  const proseCharsPerLine = innerWidth / (isHero ? 7.8 : 7.2);
+  const codeLineHeight = 17;
+  const codeCharsPerLine = Math.max(18, (innerWidth - 20) / 7.2);
 
   let total = 0;
+  let proseLines = 0;
   const codeBlockRe = /```(?:[^\n]*\n)?([\s\S]*?)```/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
 
   while ((match = codeBlockRe.exec(trimmed)) !== null) {
     const before = trimmed.slice(lastIndex, match.index).trim();
-    if (before.length > 0) {
-      total += estimateWrappedLines(before, proseCharsPerLine) * proseLineHeight;
+    if (before.length > 0 && proseLines < maxProseLines) {
+      const lines = estimateWrappedLines(before, proseCharsPerLine);
+      const added = Math.min(lines, maxProseLines - proseLines);
+      proseLines += added;
+      total += added * proseLineHeight;
     }
     const codeBody = (match[1] ?? "").replace(/\n$/, "");
     const codeLines = codeBody.length > 0 ? estimateWrappedLines(codeBody, codeCharsPerLine) : 1;
-    total += 32 + codeLines * codeLineHeight;
+    total += Math.min(72, 22 + codeLines * codeLineHeight);
     lastIndex = codeBlockRe.lastIndex;
   }
 
   const remainder = trimmed.slice(lastIndex).trim();
-  if (remainder.length > 0) {
-    total += estimateWrappedLines(remainder, proseCharsPerLine) * proseLineHeight;
+  if (remainder.length > 0 && proseLines < maxProseLines) {
+    const lines = estimateWrappedLines(remainder, proseCharsPerLine);
+    const added = Math.min(lines, maxProseLines - proseLines);
+    total += added * proseLineHeight;
   }
 
   return Math.round(total);
@@ -99,24 +101,17 @@ function estimateMediaHeight(
 
   const innerWidth = Math.max(180, columnWidthPx - 28);
 
+  // Multi-media renders as a single compact horizontal strip at rest
   if (items.length >= 2) {
-    const rows = Math.ceil(items.length / 2);
-    const rowHeight = isHero ? 165 : 140;
-    return rows * rowHeight + (rows - 1) * 9;
+    return isHero ? 155 : 132;
   }
 
   const item = items[0];
   if (!item) return 0;
 
+  // All external video previews share a uniform compact height at rest
   if (item.kind === "external-video") {
-    const embed = resolveExternalVideoEmbed(item.externalUrl ?? item.url);
-    if (embed?.aspect === "9:16" || embed?.aspect === "4:5") {
-      return isHero ? 320 : 270;
-    }
-    if (embed?.aspect === "tweet") {
-      return isHero ? 330 : 285;
-    }
-    return Math.max(isHero ? 185 : 165, Math.round(innerWidth * (9 / 16)));
+    return isHero ? 165 : 145;
   }
 
   const kind = classifyMediaItem(item);
@@ -124,7 +119,7 @@ function estimateMediaHeight(
   const isVideo = kind === "video" || (kind === "other" && message.mediaType === "video");
 
   if (isPicture || item.kind === "gifv") {
-    const maxCap = isHero ? 260 : 190;
+    const maxCap = isHero ? 165 : 140;
     if (
       typeof item.width === "number" &&
       item.width > 0 &&
@@ -132,13 +127,13 @@ function estimateMediaHeight(
       item.height > 0
     ) {
       const scaled = innerWidth * (item.height / item.width);
-      return Math.round(Math.min(maxCap, Math.max(96, scaled)));
+      return Math.round(Math.min(maxCap, Math.max(88, scaled)));
     }
-    return isHero ? 220 : 175;
+    return maxCap;
   }
 
   if (isVideo) {
-    return isHero ? 250 : 200;
+    return isHero ? 170 : 145;
   }
 
   return 0;
@@ -149,22 +144,22 @@ export function estimateHighlightCardHeight(
   options: { isHero: boolean; columnWidthPx: number },
 ): number {
   const { isHero, columnWidthPx } = options;
-  let height = isHero ? 116 : 104;
+  let height = isHero ? 94 : 86;
 
   if (message.replyTo) {
-    height += 24;
+    height += 18;
   }
 
   const { before, after } = resolveVisibleMessageContext(message);
-  if (before) height += 54;
-  if (after) height += 54;
+  if (before) height += 36;
+  if (after) height += 36;
 
   height += estimateContentHeight(message.content, columnWidthPx, isHero);
   height += estimateMediaHeight(message, columnWidthPx, isHero);
 
   const reactionCount = message.reactions?.length ?? 0;
   if (reactionCount > 4) {
-    height += Math.ceil((reactionCount - 4) / 4) * 28;
+    height += Math.ceil((reactionCount - 4) / 4) * 26;
   }
 
   return Math.round(height);
@@ -188,27 +183,17 @@ function buildPlanFromColumns(
   heights: readonly number[],
   columnCount: 1 | 2 | 3,
   gapPx: number,
-  flushThresholdPx: number,
-  flushMaxRatio: number,
 ): BentoLayoutPlan {
   const colHeights = assignments.map((indices) => computeColumnHeight(indices, heights, gapPx));
   const maxColumnHeight = colHeights.length > 0 ? Math.max(...colHeights) : 0;
   const minColumnHeight = colHeights.length > 0 ? Math.min(...colHeights) : 0;
+  const stretchToFlush = columnCount > 1;
 
-  const columns: BentoColumnPlan[] = assignments.map((itemIndices, idx) => {
-    const height = colHeights[idx] ?? 0;
-    const shortfall = maxColumnHeight - height;
-    const stretchToFlush =
-      maxColumnHeight > 0 &&
-      shortfall > 0 &&
-      shortfall <= flushThresholdPx &&
-      shortfall / maxColumnHeight <= flushMaxRatio;
-    return {
-      itemIndices: [...itemIndices],
-      height,
-      stretchToFlush,
-    };
-  });
+  const columns: BentoColumnPlan[] = assignments.map((itemIndices, idx) => ({
+    itemIndices: [...itemIndices],
+    height: colHeights[idx] ?? 0,
+    stretchToFlush,
+  }));
 
   return {
     columnCount,
@@ -243,11 +228,9 @@ function scoreColumnHeights(colHeights: readonly number[]): number {
 export function solveFixedColumnBento(
   heights: readonly number[],
   columnCount: 1 | 2 | 3,
-  options: Pick<BentoLayoutOptions, "gapPx" | "flushThresholdPx" | "flushMaxRatio">,
+  options: Pick<BentoLayoutOptions, "gapPx">,
 ): BentoLayoutPlan {
   const gapPx = options.gapPx;
-  const flushThresholdPx = options.flushThresholdPx ?? DEFAULT_FLUSH_THRESHOLD_PX;
-  const flushMaxRatio = options.flushMaxRatio ?? DEFAULT_FLUSH_MAX_RATIO;
   const n = heights.length;
 
   if (n === 0) {
@@ -266,7 +249,7 @@ export function solveFixedColumnBento(
     for (let c = 1; c < columnCount; c += 1) {
       cols.push([]);
     }
-    return buildPlanFromColumns(cols, heights, columnCount, gapPx, flushThresholdPx, flushMaxRatio);
+    return buildPlanFromColumns(cols, heights, columnCount, gapPx);
   }
 
   if (n > MAX_EXHAUSTIVE_ITEMS) {
@@ -301,7 +284,7 @@ export function solveFixedColumnBento(
       col.sort((a, b) => a - b);
     }
 
-    return buildPlanFromColumns(cols, heights, columnCount, gapPx, flushThresholdPx, flushMaxRatio);
+    return buildPlanFromColumns(cols, heights, columnCount, gapPx);
   }
 
   const requireAllNonEmpty = n >= columnCount;
@@ -383,14 +366,7 @@ export function solveFixedColumnBento(
     finalCols[winningAssign[i] ?? 0]!.push(i);
   }
 
-  return buildPlanFromColumns(
-    finalCols,
-    heights,
-    columnCount,
-    gapPx,
-    flushThresholdPx,
-    flushMaxRatio,
-  );
+  return buildPlanFromColumns(finalCols, heights, columnCount, gapPx);
 }
 
 function evaluateAdaptivePlanCost(
@@ -444,16 +420,12 @@ export function evaluatePlanWithHeights(
   plan: BentoLayoutPlan,
   heights: readonly number[],
   gapPx: number,
-  flushThresholdPx = DEFAULT_FLUSH_THRESHOLD_PX,
-  flushMaxRatio = DEFAULT_FLUSH_MAX_RATIO,
 ): BentoLayoutPlan {
   return buildPlanFromColumns(
     plan.columns.map((col) => col.itemIndices),
     heights,
     plan.columnCount,
     gapPx,
-    flushThresholdPx,
-    flushMaxRatio,
   );
 }
 
