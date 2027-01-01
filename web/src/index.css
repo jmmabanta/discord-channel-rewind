@@ -1147,7 +1147,7 @@ body,
 
 /* Sender & Emote Spotlight Slides */
 .story-slide-sender {
-  padding: 5rem 4vw 2.25rem;
+  padding: 4.5rem 2.5vw 1.25rem;
   --spotlight-hero-border: rgba(245, 158, 11, 0.42);
   --spotlight-hero-glow: rgba(245, 158, 11, 0.14);
   --spotlight-hero-tint: rgba(245, 158, 11, 0.08);
@@ -1160,9 +1160,9 @@ body,
 }
 
 .story-sender-container {
-  width: 80vw;
-  max-width: 80vw;
-  max-height: 82dvh;
+  width: min(88vw, calc(100vw - 9.5rem));
+  max-width: min(88vw, calc(100vw - 9.5rem));
+  max-height: 88dvh;
   overflow: hidden;
   background: rgba(15, 18, 28, 0.74);
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -1175,7 +1175,7 @@ body,
 }
 
 .story-sender-container[data-item-count="1"] {
-  width: min(80vw, 760px);
+  width: min(88vw, 760px);
 }
 
 .story-sender-header {
@@ -1184,27 +1184,27 @@ body,
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.85rem;
-  padding: clamp(1.1rem, 2.2vw, 1.55rem) clamp(1.35rem, 2.8vw, 2.15rem) 0.95rem;
+  gap: 0.7rem;
+  padding: 0.8rem clamp(1.15rem, 2.2vw, 1.75rem) 0.75rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .story-sender-identity {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.65rem;
 }
 
 .story-sender-name {
   margin: 0;
-  font-size: clamp(1.25rem, 2.5vw, 1.6rem);
+  font-size: clamp(1.15rem, 2.1vw, 1.42rem);
   color: #ffffff;
 }
 
 .story-sender-sub {
-  margin: 0.15rem 0 0;
+  margin: 0.1rem 0 0;
   color: #9ca3af;
-  font-size: 0.86rem;
+  font-size: 0.8rem;
 }
 
 .story-bento-scroll {
@@ -1213,12 +1213,12 @@ body,
   overflow-y: auto;
   /* Scroll containers reset touch-action; keep horizontal swipes for slide navigation */
   touch-action: pan-y pinch-zoom;
-  padding: 1.05rem clamp(1.35rem, 2.8vw, 2.15rem) clamp(1.3rem, 2.5vw, 1.9rem);
+  padding: 0.85rem clamp(1.15rem, 2.2vw, 1.75rem) 1rem;
 }
 
 .story-bento-grid {
   display: grid;
-  gap: 1rem;
+  gap: 0.75rem;
   align-items: stretch;
   width: 100%;
 }
@@ -1226,7 +1226,7 @@ body,
 .story-bento-col {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.75rem;
   min-width: 0;
   align-items: stretch;
 }
@@ -1241,14 +1241,71 @@ body,
   flex: 1 0 auto;
 }
 
+.story-bento-col[data-flush="true"] > .story-bento-slot[data-has-media="true"],
+.story-bento-col[data-flush="true"] > .story-bento-slot[data-hero-solo="true"] {
+  flex: 3 0 auto;
+}
+
 .story-bento-col[data-flush="true"] > .story-bento-slot > .message-card {
   flex: 1 1 auto;
 }
 
+.story-bento-col[data-flush="true"] > .story-bento-slot[data-has-media="true"] .message-media-list {
+  flex: 1 1 auto;
+  align-content: stretch;
+}
+
+.story-bento-col[data-flush="true"]
+  > .story-bento-slot[data-has-media="true"]
+  .message-media-list
+  .media-image-link,
+.story-bento-col[data-flush="true"]
+  > .story-bento-slot[data-has-media="true"]
+  .message-media-list
+  .media-image,
+.story-bento-col[data-flush="true"]
+  > .story-bento-slot[data-has-media="true"]
+  .message-media-list
+  .media-video,
+.story-bento-col[data-flush="true"]
+  > .story-bento-slot[data-has-media="true"]
+  .message-media-list
+  .external-video-card-compact:not(.external-video-card-playing) {
+  height: 100%;
+  max-height: 220px;
+}
+
+.story-bento-col[data-flush="true"]
+  > .story-bento-slot[data-hero-solo="true"][data-has-media="true"]
+  .message-media-list
+  .media-image-link,
+.story-bento-col[data-flush="true"]
+  > .story-bento-slot[data-hero-solo="true"][data-has-media="true"]
+  .message-media-list
+  .media-image,
+.story-bento-col[data-flush="true"]
+  > .story-bento-slot[data-hero-solo="true"][data-has-media="true"]
+  .message-media-list
+  .media-video,
+.story-bento-col[data-flush="true"]
+  > .story-bento-slot[data-hero-solo="true"][data-has-media="true"]
+  .message-media-list
+  .external-video-card-compact:not(.external-video-card-playing) {
+  max-height: 340px;
+}
+
+.story-bento-slot[data-hero-solo="true"]:not([data-has-media="true"]) .message-content {
+  font-size: 1.15rem;
+  line-height: 1.5;
+  -webkit-line-clamp: 9;
+  max-height: none;
+  margin: auto 0;
+}
+
 .story-emote-hero {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.18);
   display: inline-flex;
@@ -1259,13 +1316,13 @@ body,
 }
 
 .story-emote-hero-img {
-  width: 42px;
-  height: 42px;
+  width: 32px;
+  height: 32px;
   object-fit: contain;
 }
 
 .story-emote-hero-unicode {
-  font-size: 2.15rem;
+  font-size: 1.75rem;
   line-height: 1;
 }
 
@@ -1393,8 +1450,9 @@ body,
   border-color: rgba(255, 255, 255, 0.1);
 }
 
-.message-card-compact .message-card-main {
-  padding: 0.85rem 0.95rem;
+.message-card-compact > .message-card-main {
+  padding: 0.68rem 0.82rem;
+  gap: 0.45rem;
 }
 
 .message-card-hero {
@@ -1411,17 +1469,36 @@ body,
     0 0 0 1px var(--spotlight-hero-glow, rgba(245, 158, 11, 0.14));
 }
 
-.message-card-hero .message-card-main {
-  padding: 1rem 1.15rem;
+.message-card-hero > .message-card-main {
+  padding: 0.78rem 0.92rem;
+  gap: 0.5rem;
 }
 
 .message-card-hero .message-author-name {
-  font-size: 1rem;
+  font-size: 0.98rem;
+}
+
+.message-card-compact .message-content {
+  font-size: 0.86rem;
+  line-height: 1.42;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
 }
 
 .message-card-hero .message-content {
-  font-size: 1rem;
-  line-height: 1.52;
+  font-size: 0.95rem;
+  line-height: 1.46;
+  -webkit-line-clamp: 5;
+}
+
+.message-card-compact .discord-code-block {
+  margin: 0.25rem 0;
+  padding: 0.4rem 0.55rem;
+  max-height: 4.5rem;
+  overflow: hidden;
+  font-size: 0.78em;
 }
 
 .message-header {
@@ -1551,22 +1628,21 @@ body,
 
 .message-media-list {
   display: grid;
-  gap: 0.55rem;
+  gap: 0.45rem;
 }
 
 .message-media-list[data-count="2"],
 .message-media-list[data-count="many"] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.message-media-list[data-count="many"] > :last-child:nth-child(odd) {
-  grid-column: 1 / -1;
-  width: calc(50% - 0.275rem);
-  justify-self: center;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: none;
+  gap: 0.4rem;
 }
 
 .media-image-link {
   display: block;
+  min-height: 0;
   overflow: hidden;
   border-radius: 10px;
   border: 1px solid #32384c;
@@ -1576,23 +1652,57 @@ body,
 .media-image {
   display: block;
   width: 100%;
-  max-height: 190px;
+  max-height: 140px;
   object-fit: cover;
 }
 
 .media-video {
   width: 100%;
-  max-height: 200px;
+  max-height: 145px;
   border-radius: 10px;
   background: #000000;
 }
 
 .message-card-hero .media-image {
-  max-height: 260px;
+  max-height: 165px;
 }
 
 .message-card-hero .media-video {
-  max-height: 260px;
+  max-height: 170px;
+}
+
+.message-card-compact .message-media-list[data-count="2"] .media-image-link,
+.message-card-compact .message-media-list[data-count="many"] .media-image-link,
+.message-card-compact .message-media-list[data-count="2"] .media-image,
+.message-card-compact .message-media-list[data-count="many"] .media-image,
+.message-card-compact .message-media-list[data-count="2"] .media-video,
+.message-card-compact .message-media-list[data-count="many"] .media-video,
+.message-card-compact
+  .message-media-list[data-count="2"]
+  .external-video-card-compact:not(.external-video-card-playing),
+.message-card-compact
+  .message-media-list[data-count="many"]
+  .external-video-card-compact:not(.external-video-card-playing) {
+  height: 132px;
+  min-height: 132px;
+  max-height: 132px;
+}
+
+.message-card-hero .message-media-list[data-count="2"] .media-image-link,
+.message-card-hero .message-media-list[data-count="many"] .media-image-link,
+.message-card-hero .message-media-list[data-count="2"] .media-image,
+.message-card-hero .message-media-list[data-count="many"] .media-image,
+.message-card-hero .message-media-list[data-count="2"] .media-video,
+.message-card-hero .message-media-list[data-count="many"] .media-video,
+.message-card-hero
+  .message-media-list[data-count="2"]
+  .external-video-card-compact:not(.external-video-card-playing),
+.message-card-hero
+  .message-media-list[data-count="many"]
+  .external-video-card-compact:not(.external-video-card-playing) {
+  height: 155px;
+  min-height: 155px;
+  max-height: 155px;
 }
 
 .media-video-placeholder {
@@ -1744,19 +1854,14 @@ body,
     width: 100%;
   }
 
-  .message-media-list[data-count="2"],
   .message-media-list[data-count="many"] {
-    grid-template-columns: 1fr;
-  }
-
-  .message-media-list[data-count="many"] > :last-child:nth-child(odd) {
-    grid-column: auto;
-    width: 100%;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .story-slide-text,
   .story-slide-sender {
-    padding: 5.25rem 0.85rem 1.25rem;
+    padding: 4.75rem 0.85rem 1.15rem;
   }
 
   .story-quote-card {
@@ -1785,19 +1890,20 @@ body,
   .story-sender-container[data-item-count="1"] {
     width: 92vw;
     max-width: 92vw;
+    max-height: 86dvh;
   }
 
   .story-sender-header {
-    padding: 0.95rem 1.05rem 0.8rem;
+    padding: 0.78rem 0.95rem 0.68rem;
   }
 
   .story-bento-scroll {
-    padding: 0.85rem 1.05rem 1.05rem;
+    padding: 0.75rem 0.95rem 0.95rem;
   }
 
   .story-bento-grid,
   .story-bento-col {
-    gap: 0.85rem;
+    gap: 0.75rem;
   }
 
   .story-overlay-inner {
@@ -2105,37 +2211,42 @@ body,
   height: min(80dvh, 100%);
 }
 
-.external-video-card-compact {
-  width: 100%;
-  max-width: 100%;
-  min-height: 165px;
-  max-height: 300px;
-}
-
+.external-video-card-compact,
 .external-video-card-compact[data-aspect="9:16"],
-.external-video-card-compact[data-aspect="4:5"] {
-  width: 100%;
-  max-width: 100%;
-  height: 270px;
-}
-
+.external-video-card-compact[data-aspect="4:5"],
 .external-video-card-compact[data-aspect="tweet"] {
   width: 100%;
   max-width: 100%;
-  height: 285px;
+  min-height: 145px;
+  height: 145px;
+  max-height: 145px;
 }
 
-.message-card-hero .external-video-card-hero {
-  max-height: 340px;
+.external-video-card-compact .external-video-overlay {
+  padding: 0.75rem;
+  gap: 0.35rem;
 }
 
+.external-video-card-compact .external-video-title {
+  font-size: 0.88rem;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.external-video-card-compact .external-video-link {
+  padding: 0.28rem 0.65rem;
+  font-size: 0.76rem;
+}
+
+.message-card-hero .external-video-card-hero,
 .message-card-hero .external-video-card-hero[data-aspect="9:16"],
-.message-card-hero .external-video-card-hero[data-aspect="4:5"] {
-  height: 320px;
-}
-
+.message-card-hero .external-video-card-hero[data-aspect="4:5"],
 .message-card-hero .external-video-card-hero[data-aspect="tweet"] {
-  height: 330px;
+  min-height: 165px;
+  height: 165px;
+  max-height: 165px;
 }
 
 .external-video-card-playable {
@@ -2222,22 +2333,26 @@ body,
   aspect-ratio: 16 / 10;
 }
 
-.external-video-card-playing.external-video-card-compact {
-  height: 285px;
-}
-
+.external-video-card-playing.external-video-card-compact,
+.external-video-card-playing.external-video-card-compact[data-aspect="9:16"],
+.external-video-card-playing.external-video-card-compact[data-aspect="4:5"],
+.external-video-card-playing.external-video-card-compact[data-aspect="tweet"],
 .external-video-card-playing.external-video-card-compact[data-aspect="16:9"] {
-  height: auto;
-  aspect-ratio: 16 / 10.5;
+  min-height: 240px;
+  height: 280px;
+  max-height: 320px;
+  aspect-ratio: auto;
 }
 
-.message-card-hero .external-video-card-playing.external-video-card-hero {
-  height: 320px;
-}
-
+.message-card-hero .external-video-card-playing.external-video-card-hero,
+.message-card-hero .external-video-card-playing.external-video-card-hero[data-aspect="9:16"],
+.message-card-hero .external-video-card-playing.external-video-card-hero[data-aspect="4:5"],
+.message-card-hero .external-video-card-playing.external-video-card-hero[data-aspect="tweet"],
 .message-card-hero .external-video-card-playing.external-video-card-hero[data-aspect="16:9"] {
-  height: auto;
-  aspect-ratio: 16 / 10;
+  min-height: 260px;
+  height: 310px;
+  max-height: 360px;
+  aspect-ratio: auto;
 }
 
 .external-video-frame-wrap {
