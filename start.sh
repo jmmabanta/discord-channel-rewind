@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SNAPSHOT_FILE="$ROOT_DIR/packages/web/public/data/rewind.json"
+SNAPSHOT_FILE="$ROOT_DIR/web/public/data/rewind.json"
 
 DEVCONTAINER_BIN=""
 
@@ -34,7 +34,7 @@ dc_exec() {
 }
 
 ensure_core_built() {
-  if [ ! -d "$ROOT_DIR/packages/core/dist" ]; then
+  if [ ! -d "$ROOT_DIR/core/dist" ]; then
     echo "Building @rewind/core..."
     dc_exec pnpm --filter @rewind/core build
   fi
@@ -72,7 +72,7 @@ main() {
       dc_up
       ensure_core_built
       if [ ! -f "$SNAPSHOT_FILE" ]; then
-        echo "No snapshot found at packages/web/public/data/rewind.json; generating sample data..."
+        echo "No snapshot found at web/public/data/rewind.json; generating sample data..."
         dc_exec pnpm --filter @rewind/collector start -- --sample
       fi
       echo "Starting Vite dev server at http://localhost:5173 ..."

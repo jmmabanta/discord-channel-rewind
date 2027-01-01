@@ -5,6 +5,6 @@ coverage/
 .env
 .env.local
 .env.*.local
-packages/web/public/data/
+web/public/data/
 *.tsbuildinfo
 .DS_Store

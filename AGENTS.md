@@ -4,7 +4,7 @@
 
 **Discord Channel Rewind** generates a "Greatest Hits" / "Rewind"-style slideshow website for a Discord text channel over a configurable calendar year.
 
-- **Architecture**: Official Discord REST API collector (`@discordjs/rest` + `discord-api-types/v10`, Bot token only) -> static JSON snapshot (`rewind.json`) + locally downloaded winning media/avatars -> host-agnostic static React slideshow (`packages/web/dist/`) deployable locally or for free on GitHub Pages / Cloudflare Pages.
+- **Architecture**: Official Discord REST API collector (`@discordjs/rest` + `discord-api-types/v10`, Bot token only) -> static JSON snapshot (`rewind.json`) + locally downloaded winning media/avatars -> host-agnostic static React slideshow (`web/dist/`) deployable locally or for free on GitHub Pages / Cloudflare Pages.
 - **Stack**: TypeScript monorepo (`pnpm` workspaces), Node.js 22 LTS, Vite + React 19, Vitest, ESLint, Prettier.
 - **Devcontainer**: All development, dependency installation, builds, linting, and tests run inside the Podman devcontainer (`.devcontainer/devcontainer.json`).
 
@@ -72,9 +72,9 @@ devcontainer exec --docker-path podman --workspace-folder . pnpm dev
 | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `.devcontainer/`                                                                                                   | Podman-compatible devcontainer definition and container tooling                                                                    |
 | `start.sh`                                                                                                         | Host convenience script wrapping Podman `devcontainer up`/`exec` for dev, sample, collect, check, and arbitrary commands           |
-| `packages/core/`                                                                                                   | Shared domain types (`RewindSnapshot`, `RewindMessage`), exclusive media classifier, tie-breaker, and pluggable `CategoryRegistry` |
-| `packages/collector/`                                                                                              | Official Discord REST API collector CLI, env config validation, snapshot writer, and winning media downloader                      |
-| `packages/web/`                                                                                                    | Static Vite + React slideshow website consuming `rewind.json` and downloaded media assets                                          |
+| `core/`                                                                                                            | Shared domain types (`RewindSnapshot`, `RewindMessage`), exclusive media classifier, tie-breaker, and pluggable `CategoryRegistry` |
+| `collector/`                                                                                                       | Official Discord REST API collector CLI, env config validation, snapshot writer, and winning media downloader                      |
+| `web/`                                                                                                             | Static Vite + React slideshow website consuming `rewind.json` and downloaded media assets                                          |
 | Root config (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.mjs`, `vitest.config.ts`) | Workspace orchestration, strict TypeScript defaults, linting, formatting, and test runner                                          |
 
 ## "Never Do" Boundaries

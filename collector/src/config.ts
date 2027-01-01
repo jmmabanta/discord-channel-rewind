@@ -17,7 +17,7 @@ export function loadConfig(argv: readonly string[], env: NodeJS.ProcessEnv): Col
   const rewindTimezone = env.REWIND_TIMEZONE?.trim() || "UTC";
   const includeThreads = (env.INCLUDE_THREADS ?? "true").toLowerCase() !== "false";
   const mediaMaxBytes = Number.parseInt(env.MEDIA_MAX_BYTES ?? "26214400", 10);
-  const outputDir = env.OUTPUT_DIR?.trim() || "./packages/web/public/data";
+  const outputDir = env.OUTPUT_DIR?.trim() || "./web/public/data";
 
   if (!Number.isInteger(rewindYear) || rewindYear < 2015 || rewindYear > 2100) {
     throw new Error(`Invalid REWIND_YEAR: "${env.REWIND_YEAR ?? ""}". Expected a 4-digit year.`);

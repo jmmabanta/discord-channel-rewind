@@ -33,7 +33,7 @@ importers:
         specifier: ^3.0.8
         version: 3.2.7(@types/node@22.20.8)(tsx@4.23.18)
 
-  packages/collector:
+  collector:
     dependencies:
       '@discordjs/rest':
         specifier: ^2.4.2
@@ -45,9 +45,9 @@ importers:
         specifier: ^0.37.114
         version: 0.37.120
 
-  packages/core: {}
+  core: {}
 
-  packages/web:
+  web:
     dependencies:
       '@rewind/core':
         specifier: workspace:*
