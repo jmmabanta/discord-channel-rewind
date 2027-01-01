@@ -239,7 +239,7 @@ export function createSampleMessages(year: number): RewindMessage[] {
         { emoji: "🔥", count: 6 },
       ],
     }),
-    // Tie-breaker pair: 1006 (earlier) and 1007 (later) both have 15 reactions
+    // Tie-breaker pair: 1006 (earlier) and 1007 (later) both have 20 reactions
     makeSampleMessage({
       id: "1006",
       author: AUTHORS.jordan,
@@ -247,8 +247,8 @@ export function createSampleMessages(year: number): RewindMessage[] {
         "I accidentally replied-all to the entire org with 'sounds good, bringing donuts' and now I owe 40 people donuts.",
       timestamp: `${year}-01-22T14:05:00.000Z`,
       reactions: [
-        { emoji: "🍩", count: 9 },
-        { emoji: "😭", count: 6 },
+        { emoji: "🍩", count: 11 },
+        { emoji: "😭", count: 9 },
       ],
       replyTo: {
         status: "ok",
@@ -267,8 +267,8 @@ export function createSampleMessages(year: number): RewindMessage[] {
       content: "Board game night this Saturday! Vote with 🍕 for pizza or 🌮 for tacos.",
       timestamp: `${year}-08-11T17:50:00.000Z`,
       reactions: [
-        { emoji: "🍕", count: 8 },
-        { emoji: "🌮", count: 7 },
+        { emoji: "🍕", count: 11 },
+        { emoji: "🌮", count: 9 },
       ],
     }),
     makeSampleMessage({

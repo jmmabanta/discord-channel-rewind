@@ -167,6 +167,11 @@ describe("createSampleMessages", () => {
           .flatMap((sender) => sender.highlights)
           .some((msg) => msg.mediaItems.length === 0 && Boolean(msg.context)),
       ).toBe(true);
+      expect(
+        topSenders.items
+          .flatMap((sender) => sender.highlights)
+          .some((msg) => msg.mediaItems.length === 0 && msg.context === undefined),
+      ).toBe(true);
     }
 
     if (topEmotes?.kind === "emote-spotlight") {
