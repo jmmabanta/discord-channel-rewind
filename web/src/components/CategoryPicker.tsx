@@ -1,14 +1,21 @@
 import type { RewindSnapshot } from "@rewind/core";
 import { getCategoryDisplayMeta } from "../story/storyEngine";
+import { DiscordInviteButton } from "./DiscordInviteButton";
 import { GithubRepoButton } from "./GithubRepoButton";
 
 interface CategoryPickerProps {
   snapshot: RewindSnapshot;
+  isSample?: boolean;
   onSelectCategory: (categoryId: string) => void;
   onPlayAll: () => void;
 }
 
-export function CategoryPicker({ snapshot, onSelectCategory, onPlayAll }: CategoryPickerProps) {
+export function CategoryPicker({
+  snapshot,
+  isSample = false,
+  onSelectCategory,
+  onPlayAll,
+}: CategoryPickerProps) {
   const hasAnyItems = snapshot.categories.some((cat) => cat.items.length > 0);
 
   return (
@@ -87,6 +94,15 @@ export function CategoryPicker({ snapshot, onSelectCategory, onPlayAll }: Catego
         </section>
 
         <footer className="picker-footer">
+          {isSample && (
+            <>
+              <a className="picker-back-link" href="./">
+                <span aria-hidden="true">←</span>
+                <span>Back to Home</span>
+              </a>
+              <DiscordInviteButton variant="compact" />
+            </>
+          )}
           <GithubRepoButton variant="compact" />
         </footer>
       </div>

@@ -18,6 +18,9 @@ export const DISCORD_BOT_PERMISSIONS = (
   MANAGE_THREADS
 ).toString();
 
+export const DEFAULT_DISCORD_BOT_INVITE_URL =
+  "https://discord.com/oauth2/authorize?client_id=1588354736342569052&permissions=17179954176&scope=bot+applications.commands";
+
 export function buildDiscordBotInviteUrl(applicationId: string | undefined): string | null {
   const clientId = applicationId?.trim() ?? "";
   if (!DISCORD_SNOWFLAKE_RE.test(clientId)) {
@@ -31,4 +34,8 @@ export function buildDiscordBotInviteUrl(applicationId: string | undefined): str
   });
 
   return `https://discord.com/oauth2/authorize?${params.toString()}`;
+}
+
+export function resolveDiscordBotInviteUrl(applicationId: string | undefined): string {
+  return buildDiscordBotInviteUrl(applicationId) ?? DEFAULT_DISCORD_BOT_INVITE_URL;
 }

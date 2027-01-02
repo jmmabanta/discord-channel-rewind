@@ -30,9 +30,14 @@ function sampleModeUrls(): Plugin {
   };
 }
 
+const SAMPLE_REWIND_YEAR = new Date().getUTCFullYear() - 1;
+
 export default defineConfig({
   base: "./",
   envDir: "..",
+  define: {
+    __SAMPLE_REWIND_YEAR__: JSON.stringify(SAMPLE_REWIND_YEAR),
+  },
   plugins: [react(), serveLiveRewindAssets(), sampleModeUrls()],
   server: {
     host: true,
