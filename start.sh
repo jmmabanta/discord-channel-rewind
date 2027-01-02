@@ -3,12 +3,25 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+CONTAINER_ENGINE="${CONTAINER_ENGINE:-}"
 DEVCONTAINER_BIN=""
 CLEANED_UP=0
 
-require_cmd() {
-  if ! command -v "$1" >/dev/null 2>&1; then
-    echo "Error: '$1' is required but not installed or not in PATH." >&2
+resolve_container_engine() {
+  if [ -n "$CONTAINER_ENGINE" ]; then
+    if ! command -v "$CONTAINER_ENGINE" >/dev/null 2>&1; then
+      echo "Error: CONTAINER_ENGINE '$CONTAINER_ENGINE' is not installed or not in PATH." >&2
+      exit 1
+    fi
+    return
+  fi
+
+  if command -v docker >/dev/null 2>&1; then
+    CONTAINER_ENGINE="docker"
+  elif command -v podman >/dev/null 2>&1; then
+    CONTAINER_ENGINE="podman"
+  else
+    echo "Error: A Docker-compatible container engine ('docker' or 'podman') is required but not installed or not in PATH." >&2
     exit 1
   fi
 }
@@ -25,20 +38,24 @@ resolve_devcontainer() {
 }
 
 find_container_id() {
-  podman ps -q --filter "label=devcontainer.local_folder=$ROOT_DIR" | head -n 1
+  "$CONTAINER_ENGINE" ps -q --filter "label=devcontainer.local_folder=$ROOT_DIR" | head -n 1
 }
 
 dc_up() {
-  echo "Starting Podman devcontainer..."
-  "$DEVCONTAINER_BIN" up --docker-path podman --workspace-folder "$ROOT_DIR"
+  echo "Starting devcontainer..."
+  if [ "$CONTAINER_ENGINE" = "docker" ]; then
+    "$DEVCONTAINER_BIN" up --workspace-folder "$ROOT_DIR"
+  else
+    "$DEVCONTAINER_BIN" up --docker-path "$CONTAINER_ENGINE" --workspace-folder "$ROOT_DIR"
+  fi
 }
 
 dc_stop() {
   local cid
   cid="$(find_container_id || true)"
   if [ -n "$cid" ]; then
-    echo "Stopping Podman devcontainer ($cid)..."
-    podman stop "$cid" >/dev/null || true
+    echo "Stopping devcontainer ($cid)..."
+    "$CONTAINER_ENGINE" stop "$cid" >/dev/null || true
   fi
 }
 
@@ -57,7 +74,11 @@ enable_auto_stop() {
 }
 
 dc_exec() {
-  "$DEVCONTAINER_BIN" exec --docker-path podman --workspace-folder "$ROOT_DIR" "$@"
+  if [ "$CONTAINER_ENGINE" = "docker" ]; then
+    "$DEVCONTAINER_BIN" exec --workspace-folder "$ROOT_DIR" "$@"
+  else
+    "$DEVCONTAINER_BIN" exec --docker-path "$CONTAINER_ENGINE" --workspace-folder "$ROOT_DIR" "$@"
+  fi
 }
 
 ensure_deps_built() {
@@ -86,7 +107,7 @@ Commands:
   live         Start Vite web server AND the /generate-rewind Discord bot together
   check        Run build, typecheck, lint, format:check, and test inside devcontainer
   exec ...     Run an arbitrary command inside the devcontainer (e.g. ./start.sh exec pnpm test)
-  stop         Stop the running Podman devcontainer
+  stop         Stop the running devcontainer
   -h, --help   Show this help message
 EOF
 }
@@ -101,7 +122,7 @@ main() {
       ;;
   esac
 
-  require_cmd podman
+  resolve_container_engine
 
   if [ "$cmd" = "stop" ]; then
     local cid
@@ -109,7 +130,7 @@ main() {
     if [ -n "$cid" ]; then
       dc_stop
     else
-      echo "No running Podman devcontainer found for this workspace."
+      echo "No running devcontainer found for this workspace."
     fi
     exit 0
   fi

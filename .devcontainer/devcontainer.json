@@ -1,8 +1,6 @@
 {
   "name": "discord-channel-rewind",
   "image": "mcr.microsoft.com/devcontainers/javascript-node:26",
-  "runArgs": ["--userns=keep-id"],
-  "updateRemoteUserUID": false,
   "remoteUser": "node",
   "containerEnv": {
     "COREPACK_ENABLE_DOWNLOAD_PROMPT": "0"
