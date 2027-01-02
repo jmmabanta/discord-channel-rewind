@@ -1,5 +1,6 @@
 import type { RewindSnapshot } from "@rewind/core";
 import { getCategoryDisplayMeta } from "../story/storyEngine";
+import { GithubRepoButton } from "./GithubRepoButton";
 
 interface CategoryPickerProps {
   snapshot: RewindSnapshot;
@@ -84,6 +85,10 @@ export function CategoryPicker({ snapshot, onSelectCategory, onPlayAll }: Catego
             );
           })}
         </section>
+
+        <footer className="picker-footer">
+          <GithubRepoButton variant="compact" />
+        </footer>
       </div>
     </main>
   );

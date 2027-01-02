@@ -125,6 +125,66 @@ body,
   flex-shrink: 0;
 }
 
+.github-repo-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: fit-content;
+  background: rgba(26, 29, 39, 0.72);
+  color: #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 0.75rem 1.4rem;
+  font-size: 0.98rem;
+  font-weight: 600;
+  text-decoration: none;
+  backdrop-filter: blur(8px);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.github-repo-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.3);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.github-repo-btn:focus-visible {
+  outline: 2px solid #a5b4fc;
+  outline-offset: 2px;
+}
+
+.github-repo-icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+}
+
+.github-repo-btn--compact {
+  gap: 0.45rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #9ca3af;
+  background: rgba(26, 29, 39, 0.5);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.github-repo-btn--compact .github-repo-icon {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.github-repo-btn--compact:hover {
+  color: #f3f4f6;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
 /* ---------- Category Picker Landing Screen ---------- */
 
 .picker-shell {
@@ -255,6 +315,11 @@ body,
   flex-wrap: wrap;
   justify-content: center;
   gap: 1.15rem;
+}
+
+.picker-footer {
+  display: flex;
+  justify-content: center;
 }
 
 .category-card {
