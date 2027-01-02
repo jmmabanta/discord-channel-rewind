@@ -1,3 +1,4 @@
+import { buildRewindSnapshot } from "./registry.js";
 import type {
   CustomEmojiAsset,
   MediaItem,
@@ -5,7 +6,15 @@ import type {
   MessageReaction,
   RewindMessage,
   RewindReplyReference,
-} from "@rewind/core";
+  RewindSnapshot,
+} from "./types.js";
+
+export const SAMPLE_REWIND_TOKEN = "sample";
+export const SAMPLE_CHANNEL_NAME = "sample-channel";
+
+export function getDefaultSampleRewindYear(now: Date = new Date()): number {
+  return now.getUTCFullYear() - 1;
+}
 
 const SHIPIT_SVG_DATA_URI = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#312e81"/><path d="M32 10c9 7 14 17 14 27l-7 4-7-5-7 5-7-4c0-10 5-20 14-27z" fill="#38bdf8"/><circle cx="32" cy="27" r="5" fill="#fef08a"/><path d="M26 44l6 10 6-10H26z" fill="#f97316"/></svg>',
@@ -751,4 +760,23 @@ export function createSampleMessages(year: number): RewindMessage[] {
       reactions: [],
     }),
   ];
+}
+
+export interface BuildSampleRewindSnapshotOptions {
+  year?: number;
+  timezone?: string;
+}
+
+export function buildSampleRewindSnapshot(
+  options: BuildSampleRewindSnapshotOptions = {},
+): RewindSnapshot {
+  const year = options.year ?? getDefaultSampleRewindYear();
+  const timezone = options.timezone ?? "UTC";
+  const snapshot = buildRewindSnapshot(createSampleMessages(year), {
+    year,
+    timezone,
+    channelName: SAMPLE_CHANNEL_NAME,
+  });
+  snapshot.customEmojis = createSampleCustomEmojis();
+  return snapshot;
 }

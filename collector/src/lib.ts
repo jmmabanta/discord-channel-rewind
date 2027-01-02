@@ -17,13 +17,13 @@ import {
   type CollectionProgress,
 } from "./discord/fetcher.js";
 import { getYearWindowUtcMs } from "./discord/snowflake.js";
-import { createSampleCustomEmojis, createSampleMessages } from "./sample.js";
+import { buildSampleRewindSnapshot, SAMPLE_REWIND_TOKEN } from "@rewind/core/sample";
 
 export { loadConfig, loadRootEnv, verifyBotAccess };
 export type { BotPreflightReport, CollectionProgress, CollectorConfig };
 
 export interface SampleSnapshotResult {
-  token: "sample";
+  token: typeof SAMPLE_REWIND_TOKEN;
   snapshotFile: string;
   url: string;
   snapshot: RewindSnapshot;
@@ -36,23 +36,21 @@ export async function writeSampleSnapshot(options: {
   publicBaseUrl: string;
   baseDir?: string;
 }): Promise<SampleSnapshotResult> {
-  const snapshot = buildRewindSnapshot(createSampleMessages(options.rewindYear), {
+  const snapshot = buildSampleRewindSnapshot({
     year: options.rewindYear,
     timezone: options.rewindTimezone,
-    channelName: "sample-channel",
   });
-  snapshot.customEmojis = createSampleCustomEmojis();
 
   const baseDir = options.baseDir ?? findWorkspaceRoot();
-  const snapshotDir = path.resolve(baseDir, options.outputDir, "rewinds", "sample");
+  const snapshotDir = path.resolve(baseDir, options.outputDir, "rewinds", SAMPLE_REWIND_TOKEN);
   const snapshotFile = path.join(snapshotDir, "rewind.json");
   await writeJsonAtomic(snapshotFile, snapshot);
 
   const baseUrl = options.publicBaseUrl.replace(/\/+$/, "");
   return {
-    token: "sample",
+    token: SAMPLE_REWIND_TOKEN,
     snapshotFile,
-    url: `${baseUrl}/?r=sample`,
+    url: `${baseUrl}/?r=${SAMPLE_REWIND_TOKEN}`,
     snapshot,
   };
 }

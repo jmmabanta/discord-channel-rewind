@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildRewindSnapshot, classifyMediaItem, getReactionEmoteKey } from "@rewind/core";
-import { createSampleMessages } from "./sample.js";
+import { buildRewindSnapshot, classifyMediaItem, getReactionEmoteKey } from "./registry.js";
+import {
+  buildSampleRewindSnapshot,
+  createSampleMessages,
+  getDefaultSampleRewindYear,
+  SAMPLE_CHANNEL_NAME,
+} from "./sample.js";
 
 describe("createSampleMessages", () => {
   it("generates text, multi-photo, multi-video, and mixed messages with playable stock videos", () => {
@@ -220,5 +225,32 @@ describe("createSampleMessages", () => {
           .some((msg) => msg.mediaItems.length === 0 && Boolean(msg.context)),
       ).toBe(true);
     }
+  });
+});
+
+describe("getDefaultSampleRewindYear", () => {
+  it("returns the previous UTC calendar year", () => {
+    expect(getDefaultSampleRewindYear(new Date("2027-01-02T00:00:00.000Z"))).toBe(2026);
+    expect(getDefaultSampleRewindYear(new Date("2028-06-15T12:30:00.000Z"))).toBe(2027);
+  });
+});
+
+describe("buildSampleRewindSnapshot", () => {
+  it("builds a complete snapshot with sample metadata and custom emojis", () => {
+    const snapshot = buildSampleRewindSnapshot({ year: 2026, timezone: "America/Los_Angeles" });
+
+    expect(snapshot.channelName).toBe(SAMPLE_CHANNEL_NAME);
+    expect(snapshot.year).toBe(2026);
+    expect(snapshot.timezone).toBe("America/Los_Angeles");
+    expect(snapshot.categories).toHaveLength(5);
+    expect(snapshot.customEmojis?.["900000000000000001"]?.name).toBe("shipit");
+    expect(snapshot.customEmojis?.["900000000000000002"]?.name).toBe("partyblob");
+  });
+
+  it("defaults to the previous UTC year and UTC timezone", () => {
+    const snapshot = buildSampleRewindSnapshot();
+
+    expect(snapshot.year).toBe(getDefaultSampleRewindYear());
+    expect(snapshot.timezone).toBe("UTC");
   });
 });
