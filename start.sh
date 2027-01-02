@@ -98,7 +98,7 @@ Usage: ./start.sh [command]
 
 Commands:
   dev          Start devcontainer and launch Vite (http://localhost:5173) (default)
-  sample       Generate sample snapshot (?r=sample) and launch Vite
+  sample       Launch Vite directly in sample mode (?r=sample)
   check-bot    Verify Discord Bot token, channel permissions, and Message Content intent
   collect ...  Run one-off live Discord CLI collector (passes extra flags like --refresh, --from-cache)
   bot          Start the local /generate-rewind Discord bot only (Gateway)
@@ -143,17 +143,14 @@ main() {
       dc_up
       ensure_deps_built
       echo "Starting Vite dev server at http://localhost:5173 ..."
-      if [ -f "$ROOT_DIR/web/public/data/rewinds/sample/rewind.json" ]; then
-        echo "Sample Rewind available at: http://localhost:5173/?r=sample"
-      fi
+      echo "Sample Rewind available at: http://localhost:5173/?r=sample"
       dc_exec pnpm dev
       ;;
     sample)
       enable_auto_stop
       dc_up
-      ensure_deps_built
-      echo "Generating sample snapshot..."
-      dc_exec pnpm --filter @rewind/collector start -- --sample
+      echo "Building @rewind/core..."
+      dc_exec pnpm --filter @rewind/core build
       echo "Starting Vite dev server at http://localhost:5173/?r=sample ..."
       dc_exec pnpm dev:sample
       ;;

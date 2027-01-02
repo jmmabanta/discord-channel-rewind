@@ -109,7 +109,7 @@ Configure these GitHub Repository **Variables** and **Secrets** (_Settings -> Se
   - `FIREBASE_PROJECT_ID`: Your separate Firebase Spark project ID (hosting the static website)
   - `GCP_REGION`: `us-central1`
   - `GCS_PUBLIC_BUCKET`: `<gcp-project-id>-rewind-public`
-  - `DISCORD_APPLICATION_ID`: _(Optional)_ Your Discord App's public Application ID (from Discord Developer Portal -> _General Information_) to show the **Add to Discord** button on the root landing page
+  - `DISCORD_APPLICATION_ID`: _(Optional)_ Your Discord App's public Application ID (from Discord Developer Portal -> _General Information_) to override the default hosted bot invite link on the **Add to Discord** buttons
   - `GCP_WIF_PROVIDER`: `projects/<PROJECT_NUMBER>/locations/global/workloadIdentityPools/github/providers/github-oidc` (must use the numeric `PROJECT_NUMBER`, not `PROJECT_ID`)
   - `GCP_WIF_SERVICE_ACCOUNT`: Your deployer service account email (e.g. `github-deployer@<gcp-project-id>.iam.gserviceaccount.com`)
 - **Secrets**:

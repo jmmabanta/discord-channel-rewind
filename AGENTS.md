@@ -16,7 +16,7 @@ Use the root startup script to avoid typing full `devcontainer` commands:
 # Start devcontainer and launch Vite (http://localhost:5173)
 ./start.sh
 
-# Regenerate sample data and launch Vite (http://localhost:5173/?r=sample)
+# Launch Vite directly in sample mode (http://localhost:5173/?r=sample)
 ./start.sh sample
 
 # Verify Discord Bot token, channel permissions, and Message Content intent
@@ -85,18 +85,18 @@ devcontainer exec --workspace-folder . pnpm dev
 
 ## File & Module Ownership
 
-| Path                                                                                                               | Responsibility                                                                                                                                                       |
-| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.devcontainer/`                                                                                                   | Devcontainer definition and container tooling                                                                                                                        |
-| `start.sh`                                                                                                         | Host convenience script wrapping `devcontainer up`/`exec` for dev, sample, collect, check, and arbitrary commands                                                    |
-| `core/`                                                                                                            | Shared domain types (`RewindSnapshot`, `RewindMessage`), media classifier, tie-breaker, Discord markdown parser, and `CategoryRegistry`                              |
-| `collector/`                                                                                                       | Reusable Discord REST API collector library & CLI, resumable NDJSON `.cache/`, preflight verifier, and small winning asset downloader                                |
-| `bot/`                                                                                                             | Official `discord.js` Gateway bot, Cloud Run HTTP Interactions server (`http.ts`), Cloud Run Job worker (`job.ts`), and GCS storage adapter                          |
-| `web/`                                                                                                             | Static Vite + React slideshow website consuming `rewinds/<token>/rewind.json` (local `./data` or `VITE_DATA_BASE_URL` on GCS)                                        |
-| `deploy/gcp/`, `Dockerfile`, `firebase.json`                                                                       | Serverless GCP Always Free container image, Firebase Hosting config, GCS CORS/lifecycle policies, and idempotent `bootstrap.sh`                                      |
-| `.github/`                                                                                                         | Renovate automated dependency/security update config (`renovate.json`) and GitHub Actions CI (`ci.yml`) & auto-deploy (`deploy-web.yml`, `deploy-bot.yml`) workflows |
-| `docs/DISCORD_BOT_SETUP.md`, `docs/GCP_HOSTING_SETUP.md`                                                           | Step-by-step Discord Developer Portal bot setup and serverless GCP Always Free hosting guides                                                                        |
-| Root config (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.mjs`, `vitest.config.ts`) | Workspace orchestration, strict TypeScript defaults, linting, formatting, and test runner                                                                            |
+| Path                                                                                                               | Responsibility                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.devcontainer/`                                                                                                   | Devcontainer definition and container tooling                                                                                                                          |
+| `start.sh`                                                                                                         | Host convenience script wrapping `devcontainer up`/`exec` for dev, sample, collect, check, and arbitrary commands                                                      |
+| `core/`                                                                                                            | Shared domain types (`RewindSnapshot`, `RewindMessage`), media classifier, tie-breaker, Discord markdown parser, `CategoryRegistry`, and `@rewind/core/sample` builder |
+| `collector/`                                                                                                       | Reusable Discord REST API collector library & CLI, resumable NDJSON `.cache/`, preflight verifier, and small winning asset downloader                                  |
+| `bot/`                                                                                                             | Official `discord.js` Gateway bot, Cloud Run HTTP Interactions server (`http.ts`), Cloud Run Job worker (`job.ts`), and GCS storage adapter                            |
+| `web/`                                                                                                             | Static Vite + React slideshow website consuming `rewinds/<token>/rewind.json` (local `./data` or `VITE_DATA_BASE_URL` on GCS) and lazy-loaded `@rewind/core/sample`    |
+| `deploy/gcp/`, `Dockerfile`, `firebase.json`                                                                       | Serverless GCP Always Free container image, Firebase Hosting config, GCS CORS/lifecycle policies, and idempotent `bootstrap.sh`                                        |
+| `.github/`                                                                                                         | Renovate automated dependency/security update config (`renovate.json`) and GitHub Actions CI (`ci.yml`) & auto-deploy (`deploy-web.yml`, `deploy-bot.yml`) workflows   |
+| `docs/DISCORD_BOT_SETUP.md`, `docs/GCP_HOSTING_SETUP.md`                                                           | Step-by-step Discord Developer Portal bot setup and serverless GCP Always Free hosting guides                                                                          |
+| Root config (`package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `eslint.config.mjs`, `vitest.config.ts`) | Workspace orchestration, strict TypeScript defaults, linting, formatting, and test runner                                                                              |
 
 ## "Never Do" Boundaries
 
