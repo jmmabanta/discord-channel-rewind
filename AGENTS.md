@@ -6,7 +6,7 @@
 
 - **Architecture**: Official Discord REST API collector (`@discordjs/rest` + `discord-api-types/v10`, Bot token only) -> static JSON snapshot (`rewind.json`) + locally downloaded winning media/avatars -> host-agnostic static React slideshow (`web/dist/`) deployable locally or for free on GitHub Pages / Cloudflare Pages.
 - **Stack**: TypeScript monorepo (`pnpm` workspaces), Node.js 26, Vite + React 19, Vitest, ESLint, Prettier.
-- **Devcontainer**: All development, dependency installation, builds, linting, and tests run inside the Podman devcontainer (`.devcontainer/devcontainer.json`).
+- **Devcontainer**: All development, dependency installation, builds, linting, and tests run inside the devcontainer (`.devcontainer/devcontainer.json`).
 
 ### Quick Start (`./start.sh`)
 
@@ -42,7 +42,7 @@ Use the root startup script to avoid typing full `devcontainer` commands:
 # Run any command inside the devcontainer
 ./start.sh exec pnpm test
 
-# Stop the running Podman devcontainer (also happens automatically on exit)
+# Stop the running devcontainer (also happens automatically on exit)
 ./start.sh stop
 ```
 
@@ -51,44 +51,44 @@ Use the root startup script to avoid typing full `devcontainer` commands:
 Start or attach to the devcontainer from the host:
 
 ```bash
-devcontainer up --docker-path podman --workspace-folder .
+devcontainer up --workspace-folder .
 ```
 
 Run workspace commands inside the devcontainer:
 
 ```bash
 # Install dependencies
-devcontainer exec --docker-path podman --workspace-folder . pnpm install
+devcontainer exec --workspace-folder . pnpm install
 
 # Build all packages (@rewind/core must build before dependent builds/typechecks)
-devcontainer exec --docker-path podman --workspace-folder . pnpm build
+devcontainer exec --workspace-folder . pnpm build
 
 # Typecheck all packages
-devcontainer exec --docker-path podman --workspace-folder . pnpm typecheck
+devcontainer exec --workspace-folder . pnpm typecheck
 
 # Lint & format check
-devcontainer exec --docker-path podman --workspace-folder . pnpm lint
-devcontainer exec --docker-path podman --workspace-folder . pnpm format:check
+devcontainer exec --workspace-folder . pnpm lint
+devcontainer exec --workspace-folder . pnpm format:check
 
 # Run unit tests
-devcontainer exec --docker-path podman --workspace-folder . pnpm test
+devcontainer exec --workspace-folder . pnpm test
 
 # Generate a sample snapshot without Discord credentials
-devcontainer exec --docker-path podman --workspace-folder . pnpm --filter @rewind/collector start -- --sample
+devcontainer exec --workspace-folder . pnpm --filter @rewind/collector start -- --sample
 
 # Run live collector (requires DISCORD_BOT_TOKEN and DISCORD_CHANNEL_ID in .env)
-devcontainer exec --docker-path podman --workspace-folder . pnpm collect
+devcontainer exec --workspace-folder . pnpm collect
 
 # Start local Vite dev server (http://localhost:5173)
-devcontainer exec --docker-path podman --workspace-folder . pnpm dev
+devcontainer exec --workspace-folder . pnpm dev
 ```
 
 ## File & Module Ownership
 
 | Path                                                                                                               | Responsibility                                                                                                                                                       |
 | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.devcontainer/`                                                                                                   | Podman-compatible devcontainer definition and container tooling                                                                                                      |
-| `start.sh`                                                                                                         | Host convenience script wrapping Podman `devcontainer up`/`exec` for dev, sample, collect, check, and arbitrary commands                                             |
+| `.devcontainer/`                                                                                                   | Devcontainer definition and container tooling                                                                                                                        |
+| `start.sh`                                                                                                         | Host convenience script wrapping `devcontainer up`/`exec` for dev, sample, collect, check, and arbitrary commands                                                    |
 | `core/`                                                                                                            | Shared domain types (`RewindSnapshot`, `RewindMessage`), media classifier, tie-breaker, Discord markdown parser, and `CategoryRegistry`                              |
 | `collector/`                                                                                                       | Reusable Discord REST API collector library & CLI, resumable NDJSON `.cache/`, preflight verifier, and small winning asset downloader                                |
 | `bot/`                                                                                                             | Official `discord.js` Gateway bot, Cloud Run HTTP Interactions server (`http.ts`), Cloud Run Job worker (`job.ts`), and GCS storage adapter                          |
@@ -109,7 +109,7 @@ devcontainer exec --docker-path podman --workspace-folder . pnpm dev
 
 Before finishing any task:
 
-1. All checks pass inside the Podman devcontainer:
+1. All checks pass inside the devcontainer:
    - `pnpm build`
    - `pnpm typecheck`
    - `pnpm lint`

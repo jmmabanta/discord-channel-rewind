@@ -11,7 +11,7 @@ Generate a year-in-review "Greatest Hits" slideshow website for any Discord text
 
 ## Run Locally
 
-Development runs inside a Podman devcontainer via `./start.sh` (requires `podman` and the `devcontainer` CLI).
+Development runs inside a devcontainer via `./start.sh` (requires a Docker-compatible container engine and the `devcontainer` CLI).
 
 ### 1. Preview with Sample Data (No Discord Setup Needed)
 
